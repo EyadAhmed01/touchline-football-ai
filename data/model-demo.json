@@ -1,0 +1,89 @@
+{
+  "schema": 1,
+  "dataset": "demo",
+  "revision": "demo-v1-seed42",
+  "features": [
+    "bias",
+    "distance / 120",
+    "goal angle / pi",
+    "header"
+  ],
+  "weights": [
+    -2.785228484975261,
+    -0.8182869458958801,
+    -0.4783314420264766,
+    0.0
+  ],
+  "method": "L2 logistic regression, fixed 1800 full-batch steps; no test-set tuning",
+  "train_matches": [
+    "demo-0",
+    "demo-1",
+    "demo-2",
+    "demo-3",
+    "demo-4",
+    "demo-5",
+    "demo-6",
+    "demo-7",
+    "demo-8"
+  ],
+  "test_matches": [
+    "demo-9",
+    "demo-10",
+    "demo-11"
+  ],
+  "train_shots": 248,
+  "train_goal_rate": 0.052,
+  "excluded_missing_locations": 0,
+  "evaluation": {
+    "logistic": {
+      "shots": 74,
+      "goals": 2,
+      "brier": 0.026762645279768207,
+      "log_loss": 0.13019522783141488,
+      "roc_auc": 0.4305555555555556,
+      "calibration": [
+        {
+          "lower": 0,
+          "count": 74,
+          "predicted": 0.048104008182318504,
+          "observed": 0.02702702702702703
+        }
+      ]
+    },
+    "constant": {
+      "shots": 74,
+      "goals": 2,
+      "brier": 0.026920216216216233,
+      "log_loss": 0.13186323033991512,
+      "roc_auc": 0.5,
+      "calibration": [
+        {
+          "lower": 0,
+          "count": 74,
+          "predicted": 0.05200000000000004,
+          "observed": 0.02702702702702703
+        }
+      ]
+    },
+    "synthetic_reference": {
+      "shots": 74,
+      "goals": 2,
+      "brier": 0.02800374866434878,
+      "log_loss": 0.1385207991441434,
+      "roc_auc": 0.5694444444444444,
+      "calibration": [
+        {
+          "lower": 0,
+          "count": 74,
+          "predicted": 0.05703325987527063,
+          "observed": 0.02702702702702703
+        }
+      ]
+    }
+  },
+  "limitations": [
+    "Small chronological holdout; no claim of generalization.",
+    "No opponent/league adjustment, confidence intervals or hyperparameter search.",
+    "Synthetic evaluation tests mechanics only."
+  ]
+}
