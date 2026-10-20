@@ -7,3 +7,6 @@ data/model-real.json
 data/demo.json
 *.egg-info/
 .DS_Store
+
+.env
+data/live-cache.sqlite3*

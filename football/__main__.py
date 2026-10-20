@@ -10,6 +10,8 @@ def main():
     i=sub.add_parser('ingest'); i.add_argument('--competition',type=int,default=43); i.add_argument('--season',type=int,default=106); i.add_argument('--limit',type=int,default=8)
     t=sub.add_parser('train'); t.add_argument('--dataset',choices=['demo','real'],default='demo')
     sub.add_parser('demo')
+    sub.add_parser('configure-api',help='Privately configure a free API key on the server')
+    sub.add_parser('check-api',help='Verify the internal free-plan connection')
     a=sub.add_parser('audit'); a.add_argument('--dataset',choices=['demo','real'],default='demo')
     args=parser.parse_args()
     if args.command=='serve': serve(args.port,args.host)
@@ -20,6 +22,24 @@ def main():
         result=audit(load(args.dataset))
         print(__import__('json').dumps(result,indent=2))
         if not result['passed']: raise SystemExit(1)
+    elif args.command=='configure-api':
+        from getpass import getpass
+        from .providers import Client, ProviderError
+        client=Client()
+        try:
+            client.connect(getpass('API-Football free key (hidden): '),persist=True)
+            print('Free plan verified. Private server configuration saved. Restart the server to activate.')
+        except (ValueError,ProviderError) as exc:
+            parser.exit(1,str(exc)+'\n')
+        finally: client.close()
+    elif args.command=='check-api':
+        from .providers import Client, ProviderError
+        client=Client()
+        try:
+            client.verify_free()
+            print('Internal connection verified: active API-Football Free plan.')
+        except ProviderError as exc: parser.exit(1,str(exc)+'\n')
+        finally: client.close()
     elif args.command=='train':
         model=train(load(args.dataset),ROOT/f'data/model-{args.dataset}.json')
         print(__import__('json').dumps(model['evaluation'],indent=2))
