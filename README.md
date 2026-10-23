@@ -1,27 +1,21 @@
-# Touchline — Premier League & Champions League match centre
+# Touchline — scouting and tactics lab
 
-Touchline is a focused, read-only football match centre for two competitions:
+Touchline is a focused, read-only football analysis website with two working areas:
 
-- English Premier League
-- UEFA Champions League
+- **Current Scout** retrieves current English Premier League player records from the official Fantasy Premier League public feed, then supports player filtering, transparent role-fit ranking and source-grounded player cards.
+- **Tactics Lab** compares a chosen formation and approach against an opponent setup, scores five structural dimensions and suggests coaching responses from explicit rules.
 
-It shows every API-Football fixture returned for an available Cairo calendar date, including schedules, results, provider status, score, venue and round. The Free account provides a rolling Yesterday, Today and Tomorrow window, so the website exposes only those three choices. Only today is polled for live changes.
-
-The website contains no table, transfer, player-ranking, scouting, model, synthetic-data or historical-research screens. Those features were removed from the web product because the available free current-season data could not support them consistently.
+The product has no fixtures, scores, match centre, live-match polling or hidden API-key screen.
 
 ## Run
 
-Python 3.9 or later is sufficient; the application has no third-party runtime dependencies.
+Python 3.9 or later is sufficient. There are no third-party runtime packages and no API key is required.
 
 ```bash
-cp .env.example .env
-# Put the existing free API-Football key in .env on the server.
 python3 -m football serve --host 127.0.0.1 --port 8000
 ```
 
-Open <http://127.0.0.1:8000/>.
-
-The key stays in `.env`, is sent only in the provider request header and is excluded from Git and release archives. There is no browser credential form.
+Open <http://127.0.0.1:8000/>. The first scouting request uses the network; successful responses are cached for five minutes and an expired cache is clearly labeled stale if the provider becomes unavailable.
 
 ## Test
 
@@ -29,40 +23,37 @@ The key stays in `.env`, is sent only in the provider request header and is excl
 python3 -m unittest discover -s tests -v
 ```
 
-The deterministic suite mocks provider responses and does not consume the daily API quota.
+Provider responses are mocked in the test suite, so tests do not depend on the network.
 
-## Data behavior
+## Scouting method
 
-- The backend requests `fixtures?date=YYYY-MM-DD&timezone=Africa/Cairo` without the restricted current-season query parameters.
-- Dates outside Yesterday, Today and Tomorrow are rejected locally before using provider quota.
-- It then validates the exact Cairo kickoff date, selected competition ID and season, and removes duplicate fixture IDs.
-- Historical provider snapshots are never presented as currently live.
-- A valid zero-match response is shown as an empty date, not as an application error.
-- Provider errors remain errors. The app does not substitute truncated sources, another competition, another season or synthetic matches.
-- Live matches refresh every 90 seconds. Today without an in-play match refreshes every 15 minutes; other dates do not auto-refresh. Historical/future responses are cached for one hour. The local guard stops at 90 API-Football requests per UTC day, below the provider’s 100-request Free allowance.
+The backend requests the keyless public endpoint `https://fantasy.premierleague.com/api/bootstrap-static/`. It retains provider totals and calculates per-90 values only when a player has recorded minutes. Missing values stay missing.
 
-See [current data notes](docs/LIVE_DATA.md) and [validation](docs/VALIDATION-v2.md).
+The UI has three transparent profiles:
 
-## API research decision
+| Profile | Weights |
+|---|---|
+| Goal threat | xG/90 40%, goals/90 25%, threat/90 20%, points/90 15% |
+| Creator | xA/90 40%, assists/90 25%, creativity/90 25%, expected goal involvements/90 10% |
+| All-round attacker | expected goal involvements/90 35%, points/90 25%, influence/90 20%, threat/90 20% |
 
-The review used provider-owned documentation:
+Each included metric is standardized across the currently filtered cohort, then combined with the displayed weights. The resulting 5–95 display score is a relative ordering aid, not an ability grade, transfer recommendation or performance forecast. The minimum-minutes filter defaults to 180 because per-90 values are unstable in very small samples.
 
-- [football-data.org coverage](https://www.football-data.org/coverage) includes Premier League and Champions League in its Free tier, but [free pricing](https://www.football-data.org/pricing) states that scores and schedules are delayed and registration supplies a separate token.
-- [API-Football pricing](https://www.api-football.com/pricing) offers fixtures and livescores on Free with 100 requests/day, although available seasons are limited.
-- [TheSportsDB documentation](https://www.thesportsdb.com/docs/api) says free methods are limited and livescores require Premium.
-- [OpenLigaDB](https://www.openligadb.de/) is open and useful for community-maintained competitions, but it does not provide the verified Premier League coverage required here.
+Fantasy Premier League is the only active current player source. It covers the Premier League and has no verified equivalent Champions League player feed in this app. FPL definitions, availability information and totals can differ from independent scouting providers and can change when the provider corrects data.
 
-API-Football therefore remains the only active website source. football-data.org is a good future option for full tables and schedules after a separate free token is configured, but it is not silently mixed into the live score feed.
+## Tactics method
 
-## Scope
+The sandbox supports 4-3-3, 4-2-3-1, 3-4-2-1, 4-4-2 and 3-5-2 with Balanced, Possession, Direct, Counter, High press and Low block approaches. Fixed formation/style attributes generate scores for wide progression, central control, press resistance, transition protection and box occupation. It also compares all approaches and explains the highest-scoring option.
 
-The live website exposes only:
+These are inspectable coaching heuristics. The model does not use player quality, tracking data, fatigue, score state, set pieces or a learned match-outcome target, so the website never presents its output as a win prediction.
+
+See [data notes](docs/LIVE_DATA.md), [methods](docs/METHODS.md) and [validation](docs/VALIDATION-v2.md).
+
+## HTTP surface
 
 | Route | Purpose |
 |---|---|
-| `GET /api/live/options` | The two competitions, Cairo date and current season |
-| `GET /api/live/status` | Safe connection and quota state; never the key |
-| `GET /api/live/fixtures` | Exact-date Premier League or Champions League fixtures |
 | `GET /api/health` | Local process health |
+| `GET /api/scout/players` | Normalized current Premier League player records and provenance |
 
-Legacy analytical Python modules and deterministic tests remain in the repository for reproducibility, but they are not linked or exposed as current-data website features.
+Every other `/api/*` route returns 404. The static site and API bind to loopback by default.

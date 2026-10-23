@@ -1,41 +1,17 @@
-# Metric and model definitions
+# Scouting and tactics methods
 
-## Tactical features
+## Player ranking
 
-- Pass completion = completed passes / all Pass events; undefined for zero attempts.
-- Progressive passes = completed Pass events with end x minus start x >=15 on the provider's 120×80 pitch. This is an explicit forward-gain heuristic, not a universal industry definition. It excludes lateral and backward passes and does not imply line breaking.
-- Lane shares = pass attempts with start y in [0,80/3), [80/3,160/3), [160/3,80]. Denominator is located pass attempts. Both teams' provider coordinates are attack-oriented.
-- Passing connections = completed passes grouped by passer and recipient ID.
-- Shot-ending possessions = provider possession groups that contain a shot, ranked by summed observed provider xG. No causal claims are made about how chances arose.
-- Pressures, recoveries, carries and shots are event counts. A Pressure event is not a successful tackle.
-- xG = sum of provider shot xG values where present. Demo xG uses a documented synthetic distance-based probability in the generator.
-- Per 90 = count × 90 / recorded minutes. Minutes sum provider lineup position intervals, including added time; open-ended intervals end at the last non-shootout event minute. A player can therefore exceed 90 recorded minutes in a match. This convention differs from regulation-only denominators.
+The user selects a role, position, club and minimum playing time. A player enters the cohort only when every metric required by that role is present. Each metric is converted to a per-90 rate, standardized with the filtered cohort mean and population standard deviation, and combined with the visible role weights. Constant features use scale 1.
 
-## Similarity and ranking
+The display score maps the weighted z-score range into a bounded 5–95 scale around 50. It is useful for ordering within the current filters; it is not a universal grade. Changing the filters changes the comparison cohort and therefore can change a player's score.
 
-Use `[passes, progressive passes, carries, pressures, recoveries, shots, xG]` per 90. Eligible cohort = minutes threshold and optional exact first-position filter. Standardize each feature using cohort mean and population standard deviation; constant features use scale 1. Team exclusion removes results after scaling, so excluding a team does not redefine the comparison distribution.
+Player cards quote provider totals and calculated rates. Narrative text is a fixed template over those values. It makes no hidden claims about mentality, tactical intelligence, health, market value or future output.
 
-Similarity = `1 / (1 + sqrt(mean((z_candidate - z_target)^2)))`. Self is excluded. Score 1 means identical feature vectors, not identical ability. Goalkeepers and outfield players should generally be compared within a position; the UI exposes that filter. No attempt is made to remove team style, competition strength, era or sample-size noise. Minimum minutes is an exposure filter, not a confidence bound.
+## Tactics sandbox
 
-Fit = weighted mean of z-scores using the profile weights below. Scores are relative and may be negative. Reasons show the candidate's three highest standardized feature values (not necessarily the largest profile-weight contributions).
+Each formation has fixed 0–10 attributes for width, midfield presence, rest defence, pressing capacity and box occupation. The selected approach adds or subtracts explicit modifiers. The opponent profile is compared on five axes, each clamped to 0–100 with 50 as neutral inside this rule set.
 
-| Profile | Passes | Progressive | Carries | Pressures | Recoveries | Shots | xG |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Progressor | 1 | 3 | 2 | 0 | 0 | 0 | 0 |
-| Ball winner | 0 | 0 | 0 | 2 | 3 | 0 | 0 |
-| Goal threat | 0 | 0 | 1 | 0 | 0 | 2 | 3 |
-| Balanced | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
+Recommendations are deterministic rules triggered by the opponent formation/style and weak modeled axes. The approach comparison reruns the same model for every available approach and ranks the average of the five axes.
 
-These expert-style weights are design assumptions, not learned causal effects. Ranking has no labeled transfer outcome evaluation. Next evaluation: collect blinded expert candidate judgments, evaluate NDCG@k against random/role-only retrieval, and bootstrap matches to assess rank instability. Do not claim recommendation accuracy from internal consistency tests.
-
-## xG learning baseline
-
-Outcome: whether a located non-shootout shot is a goal. Features: bias, goal-centre distance /120, angle subtended by goalposts /pi, header indicator. Goalposts are approximated at y=36 and44 on the 80-unit width. This is a simplified geometry baseline, without keeper/defender positions.
-
-Model: logistic regression, full-batch gradient descent (1800 steps, learning rate .4), L2 .002 on non-intercept coefficients. Initialization uses Laplace-smoothed training goal prevalence. Features have fixed scaling, so no transformation learns from the test set. Earliest floor(0.75×matches) matches train (minimum two); remaining matches test. Same-day ordering uses match ID, so this is date-ordered rather than a guarantee about kick-off ordering. Hyperparameters are fixed, not selected by test performance.
-
-The artifact records train/test IDs, weights, source revision and evaluation. The server rejects a stale model if match membership or revision differs. Changing preprocessing code requires manual retraining. ROC AUC uses average tie ranks, Brier and log loss use all test shots, and 0.2-wide calibration bins show sample counts. Provider xG is shown separately because its training provenance is unavailable.
-
-## Grounded narrative baseline
-
-Reports are deterministic language templates over aggregate values. Each claim has a metric evidence object and illustrative event pointers. Templates are intentionally limited to observed quantities. They do not infer talent, causality, temperament, health, market price or suitability outside the selected sample. This avoids hallucination without requiring an external LLM. An LLM extension should accept only validated evidence objects, preserve citations and reject unsupported claims; it is not implemented or implied here.
+The sandbox is for structured discussion and scenario exploration. It has no learned outcome label or calibration against match results, and it omits personnel, game state, fatigue, set pieces and tracking. Its output is labeled as a hypothesis rather than a prediction.

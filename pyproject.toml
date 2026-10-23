@@ -4,9 +4,9 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "touchline-intelligence"
-version = "2.0.0"
-description = "Evidence-grounded football analytics from event data"
-requires-python = ">=3.10"
+version = "3.0.0"
+description = "Current Premier League scouting and transparent football tactics lab"
+requires-python = ">=3.9"
 dependencies = []
 
 [tool.setuptools]

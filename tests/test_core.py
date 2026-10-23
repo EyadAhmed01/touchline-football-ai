@@ -1,15 +1,9 @@
 import copy
-import json
 import math
-import threading
 import unittest
-import urllib.request
-import urllib.error
-from http.server import ThreadingHTTPServer
 from football.data import demo, normalize
 from football.analytics import players, progressive, ranking, report, match_summary
 from football.ml import train, metrics, features
-from football.server import Handler
 
 class AnalyticsTests(unittest.TestCase):
     @classmethod
@@ -67,28 +61,5 @@ class AnalyticsTests(unittest.TestCase):
     def test_target_outcome_not_in_features(self):
         e={'location':[100,40],'body':'Head','goal':False,'xg':.1}
         before=features(e);e.update(goal=True,xg=.99);self.assertEqual(before,features(e))
-
-class APITests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
-        cls.thread=threading.Thread(target=cls.server.serve_forever,daemon=True);cls.thread.start()
-        cls.base=f'http://127.0.0.1:{cls.server.server_port}'
-    @classmethod
-    def tearDownClass(cls):cls.server.shutdown();cls.server.server_close();cls.thread.join()
-    def get(self,path):
-        with urllib.request.urlopen(self.base+path) as r:return json.load(r)
-    def test_cohesive_workflow(self):
-        ov=self.get('/api/overview');self.assertEqual(ov['kind'],'demo')
-        match=self.get('/api/match?id='+ov['matches'][0]['id']);self.assertEqual(len(match['teams']),2)
-        ranks=self.get('/api/rank?profile=Progressor');self.assertTrue(ranks)
-        rep=self.get('/api/report?id='+ranks[0]['id']);self.assertEqual(rep['player']['id'],ranks[0]['id'])
-    def test_client_errors(self):
-        for path,status in [('/api/match?id=missing',404),('/api/overview?dataset=nope',400),('/api/rank?min_minutes=nan',400),('/api/rank?profile=madeup',400),('/api/nope',404),('/../football/data.py',404)]:
-            with self.assertRaises(urllib.error.HTTPError) as caught:self.get(path)
-            self.assertEqual(caught.exception.code,status)
-    def test_ui_served(self):
-        with urllib.request.urlopen(self.base+'/') as r:
-            self.assertIn(b'touchline',r.read());self.assertIn("script-src 'self'",r.headers['Content-Security-Policy'])
 
 if __name__=='__main__':unittest.main()
