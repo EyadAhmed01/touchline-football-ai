@@ -38,7 +38,7 @@ def free_fallback(method):
     def wrapped(self,*args,**kwargs):
         bound=signature.bind(self,*args,**kwargs);bound.apply_defaults()
         values=dict(bound.arguments);values.pop('self')
-        requested=values.get('provider','auto');league=values.get('league','germany');season=values.get('season') or current_season()
+        requested=values.get('provider','auto');league=values.get('league','england');season=values.get('season') or current_season()
         notice=self.client.restriction(season) if requested=='auto' else None
         try:result=method(self,**values)
         except ProviderError as exc:
@@ -79,7 +79,7 @@ class LiveService:
             self.client._db.commit()
 
     def options(self):
-        return {'world':[{ 'id':k,**v} for k,v in LEAGUES.items() if k!='egypt'],'egypt':[{'id':'egypt',**LEAGUES['egypt']}],
+        return {'competitions':[{ 'id':k,**v} for k,v in LEAGUES.items()],
             'season':current_season(),'today':datetime.now(ZoneInfo('Africa/Cairo')).date().isoformat(),'timezone':'Africa/Cairo'}
 
     def validate(self,scope,league,season):
@@ -88,10 +88,10 @@ class LiveService:
         if not 2000<=season<=datetime.now(timezone.utc).year+1:raise ValueError('Invalid season start year')
         return cfg,season
 
-    @free_fallback
-    def fixtures(self,scope='world',league='germany',season=None,provider='auto',date=''):
+    def fixtures(self,scope='world',league='england',season=None,provider='auto',date=''):
         requested_provider=provider
         cfg,season=self.validate(scope,league,season or current_season())
+        if requested_provider not in ('auto','api-football'):raise ValueError('The match centre uses API-Football only')
         if date:
             try:datetime.strptime(date,'%Y-%m-%d')
             except ValueError:raise ValueError('Date must be YYYY-MM-DD') from None
@@ -100,8 +100,8 @@ class LiveService:
         # API-Football Free may permit the calendar endpoint for the current
         # season while rejecting season-wide queries. Request one date without
         # a season/league parameter, then enforce both fields locally.
-        date_feed=bool(self.client.key and requested_provider in ('auto','api-football') and season==current_season())
-        provider='api-football' if date_feed else self.client.choose(league,provider,season)
+        date_feed=season==current_season()
+        provider='api-football'
         rows=[];meta=[]
         if provider=='api-football':
             params={'date':selected_date,'timezone':'Africa/Cairo'} if date_feed else {'league':cfg['api'],'season':season,'timezone':'Africa/Cairo','date':selected_date}
@@ -151,7 +151,7 @@ class LiveService:
                 rows=[r for r in rows if not (r.get('provider')=='api-football' and r['id'] in api_ids) and r.get('api_fixture_id') not in api_ids]
                 rows.extend(live['data'])
             except ProviderError as exc:live_error=str(exc)
-        refresh=90 if live_available else 3600 if date_feed or date else 60 if provider=='openligadb' else 600
+        refresh=90 if any(r['is_live'] for r in rows) else 900 if live_available else 3600
         result=envelope(sorted(rows,key=lambda r:(not r['is_live'],r['kickoff'] or '')),provider,meta,scope=scope,league=league,season=season,selected_date=selected_date,date_feed_connected=date_feed,coverage=coverage,live_capable=live_available,auto_refresh_seconds=refresh)
         result['live_feed_connected']=live_available
         if live_available:result['provider_name']='API-Football live + '+SOURCES[provider]['name'] if provider!='api-football' else SOURCES[provider]['name']

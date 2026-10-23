@@ -13,12 +13,8 @@ from pathlib import Path
 from .data import ROOT
 
 LEAGUES = {
-    'germany': {'name':'Bundesliga','country':'Germany','api':78,'sportsdb':'4331','sportsdb_name':'German Bundesliga','openliga':'bl1'},
     'england': {'name':'Premier League','country':'England','api':39,'sportsdb':'4328','sportsdb_name':'English Premier League'},
-    'spain': {'name':'La Liga','country':'Spain','api':140,'sportsdb':'4335','sportsdb_name':'Spanish La Liga'},
-    'italy': {'name':'Serie A','country':'Italy','api':135,'sportsdb':'4332','sportsdb_name':'Italian Serie A'},
-    'france': {'name':'Ligue 1','country':'France','api':61,'sportsdb':'4334','sportsdb_name':'French Ligue 1'},
-    'egypt': {'name':'Egyptian Premier League','country':'Egypt','api':233,'sportsdb':'4829','sportsdb_name':'Egyptian Premier League'},
+    'champions': {'name':'UEFA Champions League','country':'Europe','api':2,'sportsdb':'4480','sportsdb_name':'UEFA Champions League'},
 }
 SOURCES = {
     'openligadb': {'name':'OpenLigaDB','url':'https://www.openligadb.de/','terms':'https://www.openligadb.de/lizenz','limitations':['Community-maintained results; updates can lag.','In-progress state is inferred from kickoff and finish flag, not a provider live-status field.','Player season statistics and coordinate event data are not supplied.']},
@@ -35,11 +31,9 @@ def utc(ts=None):
     return datetime.fromtimestamp(time.time() if ts is None else ts,timezone.utc).isoformat()
 
 
-def context(scope='world',league='germany'):
-    if scope not in ('world','egypt'):raise ValueError('Scope must be world or egypt')
-    if scope=='egypt':
-        if league!='egypt':raise ValueError('Egypt mode permits Egyptian Premier League only')
-    elif league=='egypt' or league not in LEAGUES:raise ValueError('Choose a supported World league')
+def context(scope='world',league='england'):
+    if scope!='world':raise ValueError('Only the Premier League and Champions League workspace is available')
+    if league not in LEAGUES:raise ValueError('Choose Premier League or UEFA Champions League')
     return LEAGUES[league]
 
 
@@ -179,6 +173,6 @@ class Client:
 
     def choose(self,league,provider='auto',season=None):
         if provider not in ('auto','sportsdb','openligadb','api-football'):raise ValueError('Unknown provider')
-        if provider=='auto':return 'api-football' if self.key and not self.restriction(season) else ('openligadb' if league=='germany' else 'sportsdb')
+        if provider=='auto':return 'api-football' if self.key and not self.restriction(season) else 'sportsdb'
         if provider=='openligadb' and league!='germany':raise ValueError('OpenLigaDB integration covers Bundesliga only')
         return provider
