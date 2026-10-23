@@ -15,7 +15,7 @@ The configured API-Football Free connection returned:
 
 - one Premier League match for 23 October 2026;
 - four Premier League matches for 24 October 2026;
-- nine Champions League matches for 20 October 2026.
+- an explicit zero-match Champions League result for 23 October 2026.
 
 The backend used the seasonless exact-date route and filtered the global response to league, season and Cairo date. A historical response carrying an old in-play status did not receive a live badge.
 
@@ -23,7 +23,8 @@ The backend used the seasonless exact-date route and filtered the global respons
 
 - Premier League loaded as the default competition and rendered the 23 October match.
 - Champions League switched without stale Premier League cards.
-- Yesterday, Today, Tomorrow and custom dates use the same date field and endpoint.
+- Yesterday, Today and Tomorrow use the same endpoint; there is no unrestricted calendar control.
+- Dates outside the provider’s rolling three-day Free window are rejected locally before an API request.
 - Historical/future selections disable live polling; Today restores it.
 - Empty dates produce a clear no-matches panel.
 - The browser console contained no warnings or errors during the verified default view.

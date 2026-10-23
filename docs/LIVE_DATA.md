@@ -13,7 +13,7 @@ The backend rejects every other competition and every non-World scope. The websi
 
 ## Active provider
 
-Touchline uses API-Football Free for exact-date fixtures. The configured account is verified as an active Free plan. The provider advertises all endpoints and competitions on Free, with 100 requests/day and limited season access. Touchline caps itself at 90 requests/day and 8/minute.
+Touchline uses API-Football Free for exact-date fixtures. The configured account is verified as an active Free plan. The provider advertises all endpoints and competitions on Free, with 100 requests/day and limited season/date access. The active account currently accepts Yesterday, Today and Tomorrow. Touchline exposes only that rolling window and caps itself at 90 requests/day and 8/minute.
 
 The full-season current-year endpoint is unavailable to this account, but the seasonless exact-date endpoint is permitted. Touchline requests the full date response and then validates:
 
@@ -22,7 +22,7 @@ The full-season current-year endpoint is unavailable to this account, but the se
 3. kickoff converted to Africa/Cairo equals the requested date;
 4. fixture ID has not already appeared.
 
-Today may display provider-confirmed live status. Past and future dates never display a live badge or run the 90-second poll. Scores, clocks and statuses are never extrapolated.
+Today may display provider-confirmed live status. Yesterday and Tomorrow never display a live badge or run the 90-second poll. Any date outside the three-day window is rejected before an upstream call. Scores, clocks and statuses are never extrapolated.
 
 ## Alternatives reviewed
 

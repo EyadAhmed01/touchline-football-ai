@@ -5,7 +5,7 @@ Touchline is a focused, read-only football match centre for two competitions:
 - English Premier League
 - UEFA Champions League
 
-It shows every API-Football fixture returned for an exact Cairo calendar date, including schedules, results, provider status, score, venue and round. Yesterday, Today, Tomorrow and the date picker all use the same backend path. Only today is polled for live changes.
+It shows every API-Football fixture returned for an available Cairo calendar date, including schedules, results, provider status, score, venue and round. The Free account provides a rolling Yesterday, Today and Tomorrow window, so the website exposes only those three choices. Only today is polled for live changes.
 
 The website contains no table, transfer, player-ranking, scouting, model, synthetic-data or historical-research screens. Those features were removed from the web product because the available free current-season data could not support them consistently.
 
@@ -34,6 +34,7 @@ The deterministic suite mocks provider responses and does not consume the daily 
 ## Data behavior
 
 - The backend requests `fixtures?date=YYYY-MM-DD&timezone=Africa/Cairo` without the restricted current-season query parameters.
+- Dates outside Yesterday, Today and Tomorrow are rejected locally before using provider quota.
 - It then validates the exact Cairo kickoff date, selected competition ID and season, and removes duplicate fixture IDs.
 - Historical provider snapshots are never presented as currently live.
 - A valid zero-match response is shown as an empty date, not as an application error.

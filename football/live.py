@@ -97,6 +97,10 @@ class LiveService:
             except ValueError:raise ValueError('Date must be YYYY-MM-DD') from None
         today=datetime.now(ZoneInfo('Africa/Cairo')).date().isoformat()
         selected_date=date or today
+        selected_day=datetime.strptime(selected_date,'%Y-%m-%d').date()
+        today_day=datetime.strptime(today,'%Y-%m-%d').date()
+        if not today_day-timedelta(days=1)<=selected_day<=today_day+timedelta(days=1):
+            raise ValueError('Free live data is available for yesterday, today and tomorrow only')
         # API-Football Free may permit the calendar endpoint for the current
         # season while rejecting season-wide queries. Request one date without
         # a season/league parameter, then enforce both fields locally.

@@ -7,19 +7,25 @@ import unittest
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime, timedelta
 from http.server import ThreadingHTTPServer
 from pathlib import Path
-from football.live import LiveService
+from zoneinfo import ZoneInfo
+from football.live import LiveService, current_season
 from football.providers import Client, ProviderError, context
 from football.server import Handler
 
 
-def fixture(league=39,id=10):
-    return {'fixture':{'id':id,'date':'2026-10-18T17:00:00Z','status':{'short':'1H','long':'First half','elapsed':31},'venue':{'name':'Fixture stadium'}},'league':{'id':league,'season':2026,'round':'Fixture round'},'teams':{'home':{'id':1,'name':'Fixture Egypt A'},'away':{'id':2,'name':'Fixture Egypt B'}},'goals':{'home':1,'away':None}}
+TODAY_DAY=datetime.now(ZoneInfo('Africa/Cairo')).date()
+TODAY=TODAY_DAY.isoformat();YESTERDAY=(TODAY_DAY-timedelta(days=1)).isoformat();TOMORROW=(TODAY_DAY+timedelta(days=1)).isoformat();OUTSIDE=(TODAY_DAY-timedelta(days=2)).isoformat();SEASON=current_season()
+
+
+def fixture(league=39,id=10,date=TODAY):
+    return {'fixture':{'id':id,'date':date+'T17:00:00Z','status':{'short':'1H','long':'First half','elapsed':31},'venue':{'name':'Fixture stadium'}},'league':{'id':league,'season':SEASON,'round':'Fixture round'},'teams':{'home':{'id':1,'name':'Fixture England A'},'away':{'id':2,'name':'Fixture England B'}},'goals':{'home':1,'away':None}}
 
 
 def player(id=1,league=39):
-    return {'player':{'id':id,'name':f'Fixture player {id}','age':24,'nationality':'Fixture'},'statistics':[{'league':{'id':league,'season':2026},'team':{'id':1,'name':'Fixture Egypt A'},'games':{'minutes':180,'appearences':2,'position':'Midfielder','rating':'7.10'},'goals':{'total':id,'assists':0},'shots':{'total':3},'passes':{'key':None},'tackles':{'total':2,'interceptions':1},'dribbles':{'success':2}}]}
+    return {'player':{'id':id,'name':f'Fixture player {id}','age':24,'nationality':'Fixture'},'statistics':[{'league':{'id':league,'season':SEASON},'team':{'id':1,'name':'Fixture England A'},'games':{'minutes':180,'appearences':2,'position':'Midfielder','rating':'7.10'},'goals':{'total':id,'assists':0},'shots':{'total':3},'passes':{'key':None},'tackles':{'total':2,'interceptions':1},'dribbles':{'success':2}}]}
 
 
 class ProviderTests(unittest.TestCase):
@@ -85,7 +91,7 @@ class LiveServiceTests(unittest.TestCase):
         self.responses={
             'status':{'response':{'subscription':{'plan':'Free','active':True}}},
             'fixtures':{'response':[fixture(),fixture(2,11)]},
-            'leagues':{'response':[{'league':{'id':39},'country':{'name':'England'},'seasons':[{'year':2026,'coverage':{'fixtures':{'events':False,'statistics_fixtures':False,'lineups':False}}}]}]},
+            'leagues':{'response':[{'league':{'id':39},'country':{'name':'England'},'seasons':[{'year':SEASON,'coverage':{'fixtures':{'events':False,'statistics_fixtures':False,'lineups':False}}}]}]},
             'players':{'response':[player(1),player(2),player(3,2)],'paging':{'current':1,'total':2}},
             'teams':{'response':[{'team':{'id':1,'name':'Fixture England A','country':'England'},'venue':{}},{'team':{'id':9,'name':'Foreign fixture','country':'Egypt'},'venue':{}}]},
             'transfers':{'response':[{'player':{'name':'Fixture player'},'transfers':[{'date':'2026-08-01','type':'N/A','teams':{'in':{'id':1,'name':'Fixture Egypt A'},'out':{'id':8,'name':'Fixture outside counterpart'}}}]}]},
@@ -94,12 +100,12 @@ class LiveServiceTests(unittest.TestCase):
             self.requests.append(url);path=urllib.parse.urlparse(url).path.rsplit('/',1)[-1]
             return copy.deepcopy(self.responses.get(path,{'response':[]})),{}
         self.client=Client(Path(self.tmp.name)/'cache.sqlite',transport=transport);self.client.key='fixture-free-key';self.service=LiveService(self.client)
-        self.common={'scope':'world','league':'england','season':2026}
+        self.common={'scope':'world','league':'england','season':SEASON}
     def tearDown(self):self.client.close();self.tmp.cleanup()
     def test_fixture_filter_and_missing_score(self):
-        result=self.service.fixtures(**self.common,date='2026-10-18')
+        result=self.service.fixtures(**self.common,date=TODAY)
         self.assertEqual(len(result['data']),1);r=result['data'][0]
-        self.assertIsNone(r['away_score']);self.assertFalse(r['is_live']);self.assertEqual(r['elapsed'],31)
+        self.assertIsNone(r['away_score']);self.assertTrue(r['is_live']);self.assertEqual(r['elapsed'],31)
         query=urllib.parse.parse_qs(urllib.parse.urlparse(self.requests[-1]).query)
         self.assertIn('date',query);self.assertNotIn('season',query);self.assertNotIn('league',query)
         self.assertTrue(result['date_feed_connected']);self.assertEqual(result['selected_date'],query['date'][0])
@@ -143,15 +149,23 @@ class LiveServiceTests(unittest.TestCase):
         result=self.service.live_scores(**self.common)
         self.assertEqual(len(result['data']),1);self.assertTrue(result['data'][0]['is_live'])
         self.assertTrue(all(r['league']=='england' for r in result['data']))
-        fixtures=self.service.fixtures(**self.common,date='2026-10-18')
+        fixtures=self.service.fixtures(**self.common,date=TODAY)
         self.assertEqual(len(fixtures['data']),1)
         query=urllib.parse.parse_qs(urllib.parse.urlparse(self.requests[-1]).query)
         self.assertIn('date',query);self.assertNotIn('season',query)
     def test_exact_calendar_day_and_duplicate_filter(self):
-        duplicate=fixture();wrong_day=fixture(id=12);wrong_day['fixture']['date']='2026-10-19T17:00:00Z'
+        duplicate=fixture();wrong_day=fixture(id=12,date=TOMORROW)
         self.responses['fixtures']={'response':[fixture(),duplicate,wrong_day,fixture(2,11)]}
-        result=self.service.fixtures(**self.common,date='2026-10-18')
+        result=self.service.fixtures(**self.common,date=TODAY)
         self.assertEqual([r['id'] for r in result['data']],['10'])
+    def test_historical_snapshot_is_not_presented_as_live(self):
+        self.responses['fixtures']={'response':[fixture(date=YESTERDAY)]}
+        result=self.service.fixtures(**self.common,date=YESTERDAY)
+        self.assertFalse(result['data'][0]['is_live'])
+    def test_date_outside_free_window_is_rejected_before_provider_call(self):
+        before=len(self.requests)
+        with self.assertRaises(ValueError):self.service.fixtures(**self.common,date=OUTSIDE)
+        self.assertEqual(len(self.requests),before)
     def test_current_fixture_snapshots_replace_instead_of_double_count(self):
         p=player(1);stats=p['statistics'][0];stats['games']['minutes']=90
         body=[{'team':stats['team'],'players':[{'player':p['player'],'statistics':[stats]}]}]
