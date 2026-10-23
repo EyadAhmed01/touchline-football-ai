@@ -10,8 +10,8 @@ Player dossiers quote provider totals and calculated rates, show cohort percenti
 
 ## Tactics sandbox
 
-Each of 12 formations has fixed 0–10 attributes for width, midfield presence, rest defence, pressing capacity, box occupation and compactness. The selected style, mentality and build-up structure add or subtract explicit modifiers. The opponent profile is compared on eight axes, each clamped to 0–100 with 50 as neutral inside this rule set.
+Each of 16 formations has fixed 0–10 attributes for width, midfield presence, rest defence, pressing capacity, box occupation and compactness. The selected style, mentality, build-up, tempo, width, defensive line, transition and chance-creation instructions add or subtract explicit modifiers. The opponent profile is compared on eight axes, each clamped to 0–100 with 50 as neutral inside this rule set.
 
-Recommendations are deterministic rules triggered by the opponent formation/style and weak modeled axes. The style stress test reruns the same model for every available style and ranks the average of the eight axes. Phase instructions and game-state adaptations are chosen from the same visible scores and setup.
+Recommendations are deterministic rules triggered by the opponent formation/style and weak modeled axes. The style stress test reruns the same model for every available style and ranks the average of the eight axes. Phase instructions, unit responsibilities, opposition instructions, training-week priorities and game-state adaptations are chosen from the same visible setup.
 
 The sandbox is for structured discussion and scenario exploration. It has no learned outcome label or calibration against match results, and it omits personnel, game state, fatigue, set pieces and tracking. Its output is labeled as a hypothesis rather than a prediction.

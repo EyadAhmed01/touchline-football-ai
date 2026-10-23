@@ -46,9 +46,11 @@ Fantasy Premier League is the only active current player source. It covers the P
 
 ## Tactics method
 
-The sandbox supports 12 formations, including 4-3-3, 4-2-3-1, 4-1-4-1, 4-4-2 diamond, 4-2-2-2, 4-3-2-1, 3-4-3, 3-4-2-1, 3-5-2, 5-3-2 and 5-4-1. It offers 12 styles plus three mentalities and five build-up structures.
+The sandbox supports 16 formations, including 4-3-3, 4-2-3-1, 4-1-4-1, 4-4-2 diamond, 4-2-2-2, 4-3-2-1, 3-4-3, 3-4-2-1, 3-5-2, 3-4-1-2, 3-1-4-2, 5-3-2 and 5-4-1. It offers 16 styles, three mentalities, five build-up structures, three tempos, three width settings, three defensive lines, three transition behaviors and five chance-creation instructions.
 
-The output covers wide progression, central control, first-phase build-up, transition protection, box occupation, defensive compactness, counterpressing platform and overload escape. It then produces phase instructions for build-up, progression, final third, defensive block, transition and pressing, followed by adaptations for protecting a lead or chasing the game.
+The output covers wide progression, central control, first-phase build-up, transition protection, box occupation, defensive compactness, counterpressing platform and overload escape. It then produces phase instructions, unit responsibilities, opposition instructions, a training-week focus and adaptations for protecting a lead or chasing the game.
+
+In scouting, **minimum season minutes** is the playing-time threshold required to enter the cohort. The default 270 minutes is roughly three full matches and reduces unstable per-90 comparisons. **Provider availability** is FPL's current available/doubtful/injured/suspended/unavailable status and next-round probability; it is not an independent medical assessment. These definitions are also shown directly beside the filters.
 
 These are inspectable coaching heuristics. The model does not use player quality, tracking data, fatigue, score state, set pieces or a learned match-outcome target, so the website never presents its output as a win prediction.
 

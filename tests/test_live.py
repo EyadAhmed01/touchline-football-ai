@@ -109,6 +109,10 @@ class PublicWebTests(unittest.TestCase):
             html=response.read().decode();self.assertIn('Current Scout',html);self.assertIn('Tactics Lab',html)
             self.assertNotIn('Match centre',html);self.assertNotIn('live.js',html)
             self.assertIn("script-src 'self'",response.headers['Content-Security-Policy'])
+    def test_pitch_rendering_works_with_strict_content_security_policy(self):
+        with urllib.request.urlopen(self.base+'/labs.js') as response:script=response.read().decode()
+        self.assertIn('<svg class="mini-pitch"',script);self.assertIn('class="player-dot"',script)
+        self.assertNotIn('<span style=',script);self.assertNotIn('<i style=',script)
     def test_post_is_read_only(self):
         request=urllib.request.Request(self.base+'/api/scout/players',data=b'{}')
         with self.assertRaises(urllib.error.HTTPError) as exc:urllib.request.urlopen(request)
