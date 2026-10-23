@@ -45,7 +45,9 @@ def free_fallback(method):
             if requested!='auto' or not self.client.key:raise
             if exc.code not in ('provider_restriction','daily_budget','rate_limited','access_denied','minute_budget','network_error','upstream_error'):raise
             notice=str(exc)
-            values['provider']='auto' if self.client.restriction(season) else ('openligadb' if league=='germany' else 'sportsdb')
+            # Retry on the explicit keyless provider. Retrying with ``auto`` can
+            # select the same restricted API request again.
+            values['provider']='openligadb' if league=='germany' else 'sportsdb'
             result=method(self,**values)
         if notice and isinstance(result,dict):
             result['connection_notice']=('This free account limits season totals to 2022–2024. Live-match data is available separately.' if '2022 to 2024' in notice else notice)+' Fixtures and table coverage are labeled below.'
@@ -90,20 +92,34 @@ class LiveService:
     def fixtures(self,scope='world',league='germany',season=None,provider='auto',date=''):
         requested_provider=provider
         cfg,season=self.validate(scope,league,season or current_season())
-        provider=self.client.choose(league,provider,season)
         if date:
             try:datetime.strptime(date,'%Y-%m-%d')
             except ValueError:raise ValueError('Date must be YYYY-MM-DD') from None
+        today=datetime.now(ZoneInfo('Africa/Cairo')).date().isoformat()
+        selected_date=date or today
+        # API-Football Free may permit the calendar endpoint for the current
+        # season while rejecting season-wide queries. Request one date without
+        # a season/league parameter, then enforce both fields locally.
+        date_feed=bool(self.client.key and requested_provider in ('auto','api-football') and season==current_season())
+        provider='api-football' if date_feed else self.client.choose(league,provider,season)
         rows=[];meta=[]
         if provider=='api-football':
-            params={'league':cfg['api'],'season':season,'timezone':'Africa/Cairo'}
-            if date:params['date']=date
-            else:params['date']=datetime.now(ZoneInfo('Africa/Cairo')).date().isoformat()
-            raw,m=self.client.api('fixtures',params,ttl=90);meta.append(m)
+            params={'date':selected_date,'timezone':'Africa/Cairo'} if date_feed else {'league':cfg['api'],'season':season,'timezone':'Africa/Cairo','date':selected_date}
+            raw,m=self.client.api('fixtures',params,ttl=90 if selected_date==today else 3600);meta.append(m)
+            seen=set()
             for item in raw.get('response',[]):
                 if item.get('league',{}).get('id')!=cfg['api'] or integer(item.get('league',{}).get('season'))!=season:continue
-                rows.append(self._api_fixture(item,league))
-            coverage='Selected day; choose a date to browse the season.'
+                fixture=item.get('fixture') or {};fixture_id=str(fixture.get('id',''))
+                try:fixture_date=datetime.fromisoformat(fixture['date'].replace('Z','+00:00')).astimezone(ZoneInfo('Africa/Cairo')).date().isoformat()
+                except (KeyError,TypeError,ValueError):continue
+                if fixture_date!=selected_date or not fixture_id or fixture_id in seen:continue
+                seen.add(fixture_id);row=self._api_fixture(item,league)
+                # A cached provider snapshot can retain an in-play status after
+                # its calendar day. Preserve the status text, but never present
+                # a historical fixture as currently live.
+                if selected_date!=today:row['is_live']=False
+                rows.append(row)
+            coverage=f'Exact Cairo calendar date ({selected_date}); filtered to the selected league and season.'
         elif provider=='sportsdb':
             if date:
                 raw,m=self.client.fetch(provider,'eventsday.php',{'d':date,'l':cfg['sportsdb_name']},ttl=300);meta.append(m)
@@ -126,9 +142,8 @@ class LiveService:
                 if date and datetime.fromisoformat(e['matchDateTimeUTC'].replace('Z','+00:00')).astimezone(ZoneInfo('Africa/Cairo')).date().isoformat()!=date:continue
                 rows.append(self._open_fixture(e))
             coverage='Current matchday from the community feed.' if not date else 'Matches on the selected Cairo date.'
-        live_available=False;live_error=None
-        today=datetime.now(ZoneInfo('Africa/Cairo')).date().isoformat()
-        if self.client.key and requested_provider in ('auto','api-football') and season==current_season() and (not date or date==today):
+        live_available=date_feed and selected_date==today;live_error=None
+        if not date_feed and self.client.key and requested_provider in ('auto','api-football') and season==current_season() and selected_date==today:
             try:
                 live=self.live_scores(scope,league,season)
                 live_available=True;meta.extend(live['sources'])
@@ -136,7 +151,8 @@ class LiveService:
                 rows=[r for r in rows if not (r.get('provider')=='api-football' and r['id'] in api_ids) and r.get('api_fixture_id') not in api_ids]
                 rows.extend(live['data'])
             except ProviderError as exc:live_error=str(exc)
-        result=envelope(sorted(rows,key=lambda r:(not r['is_live'],r['kickoff'] or '')),provider,meta,scope=scope,league=league,season=season,coverage=coverage,live_capable=live_available or provider=='api-football',auto_refresh_seconds=90 if live_available or provider=='api-football' else 60 if provider=='openligadb' else 600)
+        refresh=90 if live_available else 3600 if date_feed or date else 60 if provider=='openligadb' else 600
+        result=envelope(sorted(rows,key=lambda r:(not r['is_live'],r['kickoff'] or '')),provider,meta,scope=scope,league=league,season=season,selected_date=selected_date,date_feed_connected=date_feed,coverage=coverage,live_capable=live_available,auto_refresh_seconds=refresh)
         result['live_feed_connected']=live_available
         if live_available:result['provider_name']='API-Football live + '+SOURCES[provider]['name'] if provider!='api-football' else SOURCES[provider]['name']
         if live_error:result['live_feed_error']=live_error

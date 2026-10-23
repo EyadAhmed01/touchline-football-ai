@@ -96,9 +96,12 @@ class LiveServiceTests(unittest.TestCase):
         self.common={'scope':'egypt','league':'egypt','season':2026}
     def tearDown(self):self.client.close();self.tmp.cleanup()
     def test_fixture_filter_and_missing_score(self):
-        result=self.service.fixtures(**self.common)
+        result=self.service.fixtures(**self.common,date='2026-10-18')
         self.assertEqual(len(result['data']),1);r=result['data'][0]
-        self.assertIsNone(r['away_score']);self.assertTrue(r['is_live']);self.assertEqual(r['elapsed'],31)
+        self.assertIsNone(r['away_score']);self.assertFalse(r['is_live']);self.assertEqual(r['elapsed'],31)
+        query=urllib.parse.parse_qs(urllib.parse.urlparse(self.requests[-1]).query)
+        self.assertIn('date',query);self.assertNotIn('season',query);self.assertNotIn('league',query)
+        self.assertTrue(result['date_feed_connected']);self.assertEqual(result['selected_date'],query['date'][0])
     def test_wrong_league_detail_rejected(self):
         with self.assertRaises(KeyError):self.service.detail('11',**self.common)
         self.assertFalse(any('/statistics' in u for u in self.requests))
@@ -142,6 +145,15 @@ class LiveServiceTests(unittest.TestCase):
         result=self.service.live_scores(**self.common)
         self.assertEqual(len(result['data']),1);self.assertTrue(result['data'][0]['is_live'])
         self.assertTrue(all(r['league']=='egypt' for r in result['data']))
+        fixtures=self.service.fixtures(**self.common,date='2026-10-18')
+        self.assertEqual(len(fixtures['data']),1)
+        query=urllib.parse.parse_qs(urllib.parse.urlparse(self.requests[-1]).query)
+        self.assertIn('date',query);self.assertNotIn('season',query)
+    def test_exact_calendar_day_and_duplicate_filter(self):
+        duplicate=fixture();wrong_day=fixture(id=12);wrong_day['fixture']['date']='2026-10-19T17:00:00Z'
+        self.responses['fixtures']={'response':[fixture(),duplicate,wrong_day,fixture(39,11)]}
+        result=self.service.fixtures(**self.common,date='2026-10-18')
+        self.assertEqual([r['id'] for r in result['data']],['10'])
     def test_current_fixture_snapshots_replace_instead_of_double_count(self):
         p=player(1);stats=p['statistics'][0];stats['games']['minutes']=90
         body=[{'team':stats['team'],'players':[{'player':p['player'],'statistics':[stats]}]}]

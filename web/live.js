@@ -23,8 +23,7 @@ window.LiveUI = (() => {
 
   async function matches(){
     const token=sequence;
-    q('#content').innerHTML=hero(cfg.scope==='egypt'?'EGYPT / الدوري المصري الممتاز':'WORLD / MATCH CENTRE','Follow the game, with its source.','Fixtures, score updates and match details in one place. Times are shown in Cairo.','FREE DATA ONLY')+`<div class="toolbar"><label>MATCH DATE<input id="match-date" type="date"></label><button class="primary" id="refresh-fixtures">Refresh matches ↻</button><button class="outline" id="clear-date">Provider default window</button><label class="watch-label"><input id="watch" type="checkbox" checked> Auto refresh while this page is visible</label><span id="refresh-status" class="muted"></span></div><div id="fixtures-data"></div>`;
-    // API-Football fetches today by default; keyless providers can return a current round/window.
+    q('#content').innerHTML=hero(cfg.scope==='egypt'?'EGYPT / الدوري المصري الممتاز':'WORLD / MATCH CENTRE','Follow the game, with its source.','Fixtures, score updates and match details in one place. Times are shown in Cairo.','FREE DATA ONLY')+`<div class="toolbar"><label>MATCH DATE<input id="match-date" type="date" value="${esc(cfg.today)}"></label><button class="outline" data-date-shift="-1">Yesterday</button><button class="primary" data-date-shift="0">Today</button><button class="outline" data-date-shift="1">Tomorrow</button><button class="outline" id="refresh-fixtures">Refresh matches ↻</button><label class="watch-label"><input id="watch" type="checkbox" checked> Auto refresh while this page is visible</label><span id="refresh-status" class="muted"></span></div><div id="fixtures-data"></div>`;
     let loading=false;
     const update=async()=>{
       if(loading||token!==sequence||!cfg.isCurrent())return;if(document.hidden){timer=setTimeout(update,60000);return;}loading=true;clearTimeout(timer);
@@ -33,13 +32,15 @@ window.LiveUI = (() => {
         const result=await call('live/fixtures',{date:q('#match-date').value});
         if(token!==sequence||!cfg.isCurrent())return;
         const live=result.data.filter(r=>r.is_live).length;
-        q('#fixtures-data').innerHTML=provenance(result)+`<div class="inline-actions muted"><span>${result.data.length} returned matches · ${live} provider-confirmed live</span><span>${result.live_capable?'90-second polling, within the free daily budget':'This provider does not guarantee a live-status field'}</span></div><div class="match-grid section-space">${result.data.length?result.data.map(fixtureCard).join(''):empty('No matches were returned for this selection. This can mean no scheduled matches, free-feed truncation, or missing coverage; it is not proof that the league has no matches.')}</div>`;
+        const selected=result.selected_date||q('#match-date').value,isToday=selected===cfg.today;
+        const freshness=isToday?(result.live_capable?'Today’s status feed refreshes every 90 seconds within the free daily budget':'This provider does not guarantee a live-status field'):'Historical/future date; live polling is disabled.';
+        q('#fixtures-data').innerHTML=provenance(result)+`<div class="inline-actions muted"><span>${result.data.length} matches on ${esc(selected)}${isToday?' · '+live+' provider-confirmed live':''}</span><span>${freshness}</span></div><div class="match-grid section-space">${result.data.length?result.data.map(fixtureCard).join(''):empty('No matches were returned for this date. Choose Yesterday, Today, Tomorrow or another calendar date.')}</div>`;
         bindFixtures(result.provider);q('#refresh-status').textContent='Next refresh: '+result.auto_refresh_seconds+'s';
         if(q('#watch').checked)timer=setTimeout(()=>{if(!document.hidden)update();else timer=setTimeout(update,result.auto_refresh_seconds*1000);},result.auto_refresh_seconds*1000);
       }catch(e){if(token===sequence){q('#fixtures-data').innerHTML=empty(e.message);q('#refresh-status').textContent='Automatic refresh paused after provider error.';}}
       finally{loading=false;if(token===sequence&&q('#refresh-fixtures'))q('#refresh-fixtures').disabled=false;}
     };
-    on('#refresh-fixtures',update);on('#clear-date',()=>{q('#match-date').value='';update();});
+    on('#refresh-fixtures',update);document.querySelectorAll('[data-date-shift]').forEach(button=>button.onclick=()=>{const d=new Date(cfg.today+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+Number(button.dataset.dateShift));q('#match-date').value=d.toISOString().slice(0,10);update();});
     q('#match-date').onchange=update;q('#watch').onchange=()=>{clearTimeout(timer);if(q('#watch').checked)update();};await update();
   }
 

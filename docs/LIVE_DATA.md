@@ -26,7 +26,7 @@ We tested alternative public feeds while researching: ESPN's Egyptian endpoints 
 The supplied key verified as an active **Free** plan. Actual calls established these distinct permissions:
 
 - Full season queries for 2026 were rejected with the provider message: “Free plans do not have access to this season, try from 2022 to 2024.” The app remembers that restriction for 24 hours per key/season to avoid wasting calls.
-- The documented `fixtures?live=all` endpoint returned current in-play matches successfully. The backend shares one cached response and filters it to the selected league **before** returning it to the website. Egypt mode can therefore track Egyptian Premier League live records when the provider reports them; no Egyptian match was in play during the verification snapshot.
+- The documented `fixtures?live=all` endpoint returned current in-play matches successfully. The permitted seasonless `fixtures?date=YYYY-MM-DD` endpoint returned all four API-Football records for the Egyptian Premier League on the verified 20 October date. The backend de-duplicates and filters the full daily response to the exact Cairo date, selected league and season **before** returning it to the website. The Match centre defaults to Cairo today and provides Yesterday, Today and Tomorrow shortcuts. Only the current Cairo date is displayed or polled as live.
 - Fixture-specific requests for an actual **2026 Egyptian Premier League match** succeeded: fixture metadata, team statistics and player appearances. The validated sample contained **40 player rows**, with 21 players meeting a 60-minute exposure threshold. This is one observed match, not a complete season or league.
 - Provider-reported transfer history for a fixture-validated Egyptian club also succeeded. Unknown fees are preserved.
 
@@ -89,7 +89,7 @@ Every live query takes `scope=world|egypt`, `league=germany|england|spain|italy|
 | `GET /api/live/status` | Safe connection/capability/usage state; never returns the key |
 | `GET /api/live/scores` | Permitted in-play API, filtered by league/season |
 | `GET /api/live/sync-matches` | `limit=1..3`; refresh validated real match-player snapshots |
-| `GET /api/live/fixtures` | Optional `date=YYYY-MM-DD` |
+| `GET /api/live/fixtures` | Optional `date=YYYY-MM-DD`; omitted date means today in Cairo |
 | `GET /api/live/standings` | Provider table with group labels |
 | `GET /api/live/teams` | Clubs from scoped provider records |
 | `GET /api/live/coverage` | League-season provider capability flags |
