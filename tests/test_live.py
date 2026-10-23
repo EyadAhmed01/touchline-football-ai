@@ -23,7 +23,10 @@ def fpl_payload():
              'minutes':900,'starts':10,'status':'a','news':'','now_cost':75,'form':'6.2','points_per_game':'5.8',
              'selected_by_percent':'12.5','goals_scored':5,'assists':4,'expected_goals':'4.5',
              'expected_assists':'3.2','expected_goal_involvements':'7.7','total_points':58,
-             'creativity':'210.5','threat':'355.0','influence':'287.0'},
+             'creativity':'210.5','threat':'355.0','influence':'287.0','defensive_contribution':80,
+             'clearances_blocks_interceptions':40,'recoveries':50,'tackles':20,'clean_sheets':4,
+             'goals_conceded':8,'expected_goals_conceded':'9.1','saves':0,'bonus':8,'bps':150,
+             'yellow_cards':1,'red_cards':0,'chance_of_playing_next_round':100,'penalties_order':2},
             {'id':8,'first_name':'No','second_name':'Minutes','web_name':'No','team':1,'element_type':3,
              'minutes':0,'starts':0,'status':'i','news':'Unavailable','now_cost':50,'form':'0','points_per_game':'0',
              'selected_by_percent':'0.1','goals_scored':0,'assists':0,'expected_goals':None,
@@ -75,6 +78,10 @@ class ScoutServiceTests(unittest.TestCase):
         self.assertAlmostEqual(player['rates']['xg'],.45)
         zero=self.result['data'][1]
         self.assertIsNone(zero['rates']['xg']);self.assertIsNone(zero['totals']['xg'])
+    def test_manager_fields_preserve_provider_values(self):
+        player=self.result['data'][0]
+        self.assertEqual(player['totals']['defensive'],80);self.assertEqual(player['rates']['recoveries'],5)
+        self.assertEqual(player['chance_next_round'],100);self.assertEqual(player['set_pieces']['penalties'],2)
 
 
 class PublicWebTests(unittest.TestCase):

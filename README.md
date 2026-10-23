@@ -2,8 +2,8 @@
 
 Touchline is a focused, read-only football analysis website with two working areas:
 
-- **Current Scout** retrieves current English Premier League player records from the official Fantasy Premier League public feed, then supports player filtering, transparent role-fit ranking and source-grounded player cards.
-- **Tactics Lab** compares a chosen formation and approach against an opponent setup, scores five structural dimensions and suggests coaching responses from explicit rules.
+- **Manager Scout** retrieves current English Premier League player records from the official Fantasy Premier League public feed. It builds role-specific rankings, persistent shortlists, two-player comparisons, percentile profiles and source-grounded player dossiers.
+- **Tactics Lab** combines formation, game model, mentality and build-up choices against an opponent setup. It produces an eight-axis diagnosis, phase plan, manager priorities, style stress test and game-state adaptations.
 
 The product has no fixtures, scores, match centre, live-match polling or hidden API-key screen.
 
@@ -29,21 +29,26 @@ Provider responses are mocked in the test suite, so tests do not depend on the n
 
 The backend requests the keyless public endpoint `https://fantasy.premierleague.com/api/bootstrap-static/`. It retains provider totals and calculates per-90 values only when a player has recorded minutes. Missing values stay missing.
 
-The UI has three transparent profiles:
+The UI has ten transparent tactical-role lenses:
 
-| Profile | Weights |
+| Unit | Role lenses |
 |---|---|
-| Goal threat | xG/90 40%, goals/90 25%, threat/90 20%, points/90 15% |
-| Creator | xA/90 40%, assists/90 25%, creativity/90 25%, expected goal involvements/90 10% |
-| All-round attacker | expected goal involvements/90 35%, points/90 25%, influence/90 20%, threat/90 20% |
+| Goalkeeper | Shot stopper |
+| Defence | Centre-back, full-back, wing-back |
+| Midfield | Holding midfielder (6), central midfielder (8), attacking midfielder (10) |
+| Attack | Winger/inside forward, all-round 9, creator 9 |
 
-Each included metric is standardized across the currently filtered cohort, then combined with the displayed weights. The resulting 5–95 display score is a relative ordering aid, not an ability grade, transfer recommendation or performance forecast. The minimum-minutes filter defaults to 180 because per-90 values are unstable in very small samples.
+The profiles combine only available provider fields: expected goals and assists, goals, assists, threat, creativity, influence, defensive contribution, clearances/blocks/interceptions, recoveries, tackles, clean sheets, saves, bonus-system score and points. Each included metric is standardized across the role cohort, then combined with weights displayed in the UI. The resulting 5–95 score is a relative ordering aid, not an ability grade, transfer recommendation or forecast.
+
+The detailed labels are analytical role lenses. The source labels players only as goalkeeper, defender, midfielder or forward, so Touchline never asserts that a defender is specifically a CB, LB or RB. Managers can use the role fit to shortlist candidates, then verify exact position, preferred foot, game model, contract and medical context separately.
 
 Fantasy Premier League is the only active current player source. It covers the Premier League and has no verified equivalent Champions League player feed in this app. FPL definitions, availability information and totals can differ from independent scouting providers and can change when the provider corrects data.
 
 ## Tactics method
 
-The sandbox supports 4-3-3, 4-2-3-1, 3-4-2-1, 4-4-2 and 3-5-2 with Balanced, Possession, Direct, Counter, High press and Low block approaches. Fixed formation/style attributes generate scores for wide progression, central control, press resistance, transition protection and box occupation. It also compares all approaches and explains the highest-scoring option.
+The sandbox supports 12 formations, including 4-3-3, 4-2-3-1, 4-1-4-1, 4-4-2 diamond, 4-2-2-2, 4-3-2-1, 3-4-3, 3-4-2-1, 3-5-2, 5-3-2 and 5-4-1. It offers 12 styles plus three mentalities and five build-up structures.
+
+The output covers wide progression, central control, first-phase build-up, transition protection, box occupation, defensive compactness, counterpressing platform and overload escape. It then produces phase instructions for build-up, progression, final third, defensive block, transition and pressing, followed by adaptations for protecting a lead or chasing the game.
 
 These are inspectable coaching heuristics. The model does not use player quality, tracking data, fatigue, score state, set pieces or a learned match-outcome target, so the website never presents its output as a win prediction.
 

@@ -24,13 +24,23 @@ class ScoutService:
                 'goals':number(p.get('goals_scored')),'assists':number(p.get('assists')),
                 'xg':number(p.get('expected_goals')),'xa':number(p.get('expected_assists')),
                 'xgi':number(p.get('expected_goal_involvements')),'points':number(p.get('total_points')),
-                'creativity':number(p.get('creativity')),'threat':number(p.get('threat')),'influence':number(p.get('influence'))
+                'creativity':number(p.get('creativity')),'threat':number(p.get('threat')),'influence':number(p.get('influence')),
+                'defensive':number(p.get('defensive_contribution')),'cbi':number(p.get('clearances_blocks_interceptions')),
+                'recoveries':number(p.get('recoveries')),'tackles':number(p.get('tackles')),
+                'clean_sheets':number(p.get('clean_sheets')),'goals_conceded':number(p.get('goals_conceded')),
+                'xgc':number(p.get('expected_goals_conceded')),'saves':number(p.get('saves')),
+                'bonus':number(p.get('bonus')),'bps':number(p.get('bps')),
+                'yellow_cards':number(p.get('yellow_cards')),'red_cards':number(p.get('red_cards'))
             }
             rates={k:(v*90/minutes if v is not None and minutes>0 else None) for k,v in totals.items()}
             rows.append({'id':str(p['id']),'name':(' '.join(x for x in (p.get('first_name'),p.get('second_name')) if x).strip() or p.get('web_name') or 'Unknown'),
                 'short_name':p.get('web_name'),'team':teams.get(p.get('team'),'Unknown'),'position':positions.get(p.get('element_type'),'Unknown'),
                 'minutes':int(minutes),'starts':p.get('starts'),'status':p.get('status'),'news':p.get('news') or '',
+                'birth_date':p.get('birth_date'),'squad_number':p.get('squad_number'),
+                'chance_this_round':number(p.get('chance_of_playing_this_round')),'chance_next_round':number(p.get('chance_of_playing_next_round')),
                 'price':(number(p.get('now_cost')) or 0)/10,'form':number(p.get('form')),'points_per_game':number(p.get('points_per_game')),
-                'selected_by_percent':number(p.get('selected_by_percent')),'totals':totals,'rates':rates})
+                'selected_by_percent':number(p.get('selected_by_percent')),
+                'set_pieces':{'penalties':p.get('penalties_order'),'direct_free_kicks':p.get('direct_freekicks_order'),'corners_indirect':p.get('corners_and_indirect_freekicks_order')},
+                'totals':totals,'rates':rates})
         return {'data':rows,'provider':'fpl','provider_name':SOURCES['fpl']['name'],'fetched_at':meta['fetched_at'],'stale':meta['stale'],'sources':[meta],
             'coverage':'Current Fantasy Premier League player records for the English Premier League.','limitations':SOURCES['fpl']['limitations']}

@@ -9,9 +9,10 @@ Run `python3 -m unittest discover -s tests -v` from the repository root. The sui
 ## Browser acceptance checks
 
 - The sidebar contains only Current Scout and Tactics Lab.
-- The scouting screen loads the current provider cohort, exposes source and limitation notes, and supports role, club, position, minutes and search filters.
-- Clicking a ranked player opens a card whose numbers come from that player record.
-- Changing tactical formations or approaches recalculates the matchup axes, recommendation text and approach ordering.
+- The scouting screen loads the current provider cohort and supports ten role lenses, club, availability, minutes, shortlist and search filters.
+- Selecting two players produces a source-backed comparison; clicking a player opens a detailed percentile dossier.
+- The tactical screen exposes 12 formations, 12 styles, three mentalities and five build-up structures.
+- Changing any tactical control recalculates eight matchup axes, six phase instructions, manager priorities, in-game adaptations and style ordering.
 - The site contains no match navigation, fixture cards, date selectors, score displays or live-match requests.
 - Errors produce a readable empty state instead of synthetic data.
 
