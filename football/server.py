@@ -7,6 +7,7 @@ from urllib.parse import urlparse
 from .data import ROOT
 from .providers import ProviderError
 from .scouting import ScoutService
+from . import ai
 
 class Handler(BaseHTTPRequestHandler):
     scout_service = None
@@ -19,7 +20,25 @@ class Handler(BaseHTTPRequestHandler):
             return cls.scout_service
 
     def do_POST(self):
-        return self.send(405,{'error':'This website exposes read-only scouting data.'})
+        try:
+            length=int(self.headers.get('Content-Length','0'))
+            if length<=0 or length>32768:return self.send(413,{'error':'Invalid request size'})
+            body=json.loads(self.rfile.read(length))
+            if not isinstance(body,dict):raise ValueError('JSON object required')
+            players=self.scout().players()['data']
+            path=urlparse(self.path).path
+            role=body.get('role','Central midfielder (8)')
+            minutes=max(0,int(body.get('min_minutes',270)))
+            if path=='/api/ai/similarity':result=ai.similarity(players,str(body.get('target_id','')),role,minutes,body.get('limit',8))
+            elif path=='/api/ai/transfers':result=ai.transfers(players,role,minutes,float(body.get('max_price',30)),str(body.get('exclude_team','')),body.get('limit',12))
+            elif path=='/api/ai/report':result=ai.report(players,str(body.get('player_id','')),role,minutes)
+            else:return self.send(404,{'error':'Endpoint not found'})
+            return self.send(200,result)
+        except ProviderError as exc:return self.send(exc.status,{'error':str(exc),'code':exc.code})
+        except (ValueError,TypeError,json.JSONDecodeError) as exc:return self.send(400,{'error':str(exc)})
+        except Exception:
+            import traceback;traceback.print_exc()
+            return self.send(500,{'error':'Internal error; inspect server log'})
 
     def send(self,status,body,ctype='application/json; charset=utf-8'):
         if isinstance(body,(dict,list)): body=json.dumps(body,ensure_ascii=False,allow_nan=False).encode()
@@ -38,6 +57,7 @@ class Handler(BaseHTTPRequestHandler):
             if path.path.startswith('/api/'):
                 if path.path=='/api/health': return self.send(200,{'status':'ok'})
                 if path.path=='/api/scout/players':return self.send(200,self.scout().players())
+                if path.path=='/api/ai/model-card':return self.send(200,ai.model_card())
                 raise KeyError('Endpoint not found')
             relative=path.path.lstrip('/') or 'index.html'
             f=(ROOT/'web'/relative).resolve()
@@ -54,4 +74,5 @@ class Handler(BaseHTTPRequestHandler):
 
 def serve(port=8000,host='127.0.0.1'):
     print(f'Touchline is running at http://{host}:{port}',flush=True)
-    ThreadingHTTPServer((host,port),Handler).serve_forever()
+    from .webapp import create_app
+    create_app().run(host=host,port=port,debug=False,threaded=True)

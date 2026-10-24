@@ -1,11 +1,12 @@
 FROM python:3.12-slim
-RUN apt-get update && apt-get install -y --no-install-recommends tzdata && rm -rf /var/lib/apt/lists/*
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 WORKDIR /app
+RUN addgroup --system touchline && adduser --system --ingroup touchline touchline
+COPY pyproject.toml README.md ./
 COPY football ./football
 COPY web ./web
 COPY data/model-demo.json ./data/model-demo.json
-RUN useradd --create-home appuser && chown -R appuser:appuser /app
-USER appuser
-VOLUME ["/app/data"]
-EXPOSE 8000
-CMD ["python", "-m", "football", "serve", "--host", "0.0.0.0"]
+RUN pip install --upgrade pip && pip install .
+USER touchline
+EXPOSE 10000
+CMD ["sh", "-c", "gunicorn --bind 0.0.0.0:${PORT:-10000} --workers 2 --threads 4 --timeout 60 --access-logfile - football.webapp:app"]

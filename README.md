@@ -1,18 +1,21 @@
-# Touchline — scouting and tactics lab
+# Touchline — football AI studio
 
-Touchline is a focused, read-only football analysis website with two working areas:
+Touchline is a manager-focused football intelligence product with three working areas:
 
+- **Recruitment AI** fits live cohort models to current Premier League records. It provides robust-scaled player embeddings, weighted nearest-neighbour player twins, explainable transfer recommendations and source-grounded automated scout reports.
 - **Manager Scout** retrieves current English Premier League player records from the official Fantasy Premier League public feed. It builds role-specific rankings, persistent shortlists, two-player comparisons, percentile profiles and source-grounded player dossiers.
-- **Tactics Lab** combines formation, game model, mentality and build-up choices against an opponent setup. It produces an eight-axis diagnosis, phase plan, manager priorities, style stress test and game-state adaptations.
+- **Tactics Optimizer** produces an eight-axis diagnosis, phase plan and manager briefing, then searches 10,800 instruction combinations to surface strong, balanced plans and recommendation stability.
 
 The product has no fixtures, scores, match centre, live-match polling or hidden API-key screen.
 
 ## Run
 
-Python 3.9 or later is sufficient. There are no third-party runtime packages and no API key is required.
+Use Python 3.9 or later. Current FPL data needs no API key.
 
 ```bash
-python3 -m football serve --host 127.0.0.1 --port 8000
+python3 -m venv .venv
+.venv/bin/pip install -e .
+.venv/bin/python -m football serve --host 127.0.0.1 --port 8000
 ```
 
 Open <http://127.0.0.1:8000/>. The first scouting request uses the network; successful responses are cached for five minutes and an expired cache is clearly labeled stale if the provider becomes unavailable.
@@ -20,10 +23,27 @@ Open <http://127.0.0.1:8000/>. The first scouting request uses the network; succ
 ## Test
 
 ```bash
-python3 -m unittest discover -s tests -v
+.venv/bin/python -m unittest discover -s tests -v
 ```
 
 Provider responses are mocked in the test suite, so tests do not depend on the network.
+
+## Accounts and data
+
+Production uses Google OpenID Connect and requires verified Google email identity. OAuth tokens are not stored. Random application sessions are hashed in the database, mutations require CSRF tokens, and secure cookies carry only opaque session and CSRF values.
+
+The normalized schema stores users, OAuth identities, revocable sessions, saved player-role shortlists, tactical scenarios and audit events. SQLite is the zero-configuration local default; production requires PostgreSQL. See [security](docs/SECURITY.md) and [deployment](docs/DEPLOYMENT.md).
+
+## Recruitment AI
+
+The live AI service exposes four inspectable workflows:
+
+1. **Player Twin** creates a role-weighted per-90 feature vector, robustly scales each dimension with the eligible cohort, and ranks neighbours by weighted distance.
+2. **Transfer Ranker** combines role-fit percentile (58%), price-value percentile (14%), provider availability (12%) and evidence strength (16%). Filters are hard constraints.
+3. **Scout Writer** produces only claims supported by an exact provider metric, per-90 value, percentile and cohort size. It does not call an LLM or add external biography, medical or video claims.
+4. **Evidence Strength** combines playing-time sample size and feature completeness. It measures the evidence base, not the probability that a player will succeed.
+
+Models fit at request time to the latest cached FPL cohort. Missing vector features are median-imputed and counted in evidence strength. The output supports discovery and review; it is not a future-performance or transfer-success prediction.
 
 ## Scouting method
 
@@ -52,7 +72,7 @@ The output covers wide progression, central control, first-phase build-up, trans
 
 In scouting, **minimum season minutes** is the playing-time threshold required to enter the cohort. The default 270 minutes is roughly three full matches and reduces unstable per-90 comparisons. **Provider availability** is FPL's current available/doubtful/injured/suspended/unavailable status and next-round probability; it is not an independent medical assessment. These definitions are also shown directly beside the filters.
 
-These are inspectable coaching heuristics. The model does not use player quality, tracking data, fatigue, score state, set pieces or a learned match-outcome target, so the website never presents its output as a win prediction.
+These are inspectable coaching heuristics. The optimizer fixes formation, mentality and tempo, then evaluates every combination of 16 styles, five build-up structures, three widths, three defensive lines, three transition behaviors and five chance-creation choices. It does not use player quality, tracking data, fatigue, score state, set pieces or a learned match-outcome target, so the website never presents its output as a win prediction.
 
 See [data notes](docs/LIVE_DATA.md), [methods](docs/METHODS.md) and [validation](docs/VALIDATION-v2.md).
 
@@ -62,5 +82,13 @@ See [data notes](docs/LIVE_DATA.md), [methods](docs/METHODS.md) and [validation]
 |---|---|
 | `GET /api/health` | Local process health |
 | `GET /api/scout/players` | Normalized current Premier League player records and provenance |
+| `GET /api/ai/model-card` | AI tasks, fitting method, validation status and excluded claims |
+| `POST /api/ai/similarity` | Role-weighted nearest-neighbour player search |
+| `POST /api/ai/transfers` | Constraint-aware multi-objective transfer ranking |
+| `POST /api/ai/report` | Evidence-grounded automated scouting report |
+| `GET /api/auth/me` | Authentication status and signed-in manager profile |
+| `POST /auth/logout` | Revoke the current session |
+| `GET/POST/DELETE /api/shortlist` | Persistent user shortlist |
+| `GET/POST /api/tactics/scenarios` | Persistent tactical plans |
 
-Every other `/api/*` route returns 404. The static site and API bind to loopback by default.
+Every other `/api/*` route returns 404. JSON requests are limited to 32 KiB. The static site and API bind to loopback by default.

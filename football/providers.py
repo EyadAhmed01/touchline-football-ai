@@ -50,7 +50,7 @@ class Client:
     def _transport(self,url,headers):
         request=urllib.request.Request(url,headers={'User-Agent':'TouchlineResearch/3.0 (local football scouting)','Accept':'application/json','Accept-Encoding':'gzip',**headers})
         try:
-            with urllib.request.urlopen(request,timeout=30) as response:
+            with urllib.request.urlopen(request,timeout=30) as response:  # nosec B310
                 body=response.read()
                 if response.headers.get('Content-Encoding','').lower()=='gzip':body=gzip.decompress(body)
                 return json.loads(body),dict(response.headers)

@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "touchline-intelligence"
-version = "3.0.0"
-description = "Current Premier League scouting and transparent football tactics lab"
+version = "4.0.0"
+description = "Explainable football recruitment AI and tactical optimization studio"
 requires-python = ">=3.9"
-dependencies = []
+dependencies = ["Authlib>=1.4,<2", "Flask>=3.1,<4", "SQLAlchemy>=2.0,<3", "gunicorn>=23,<24", "psycopg[binary]>=3.2,<4"]
 
 [tool.setuptools]
 packages = ["football"]

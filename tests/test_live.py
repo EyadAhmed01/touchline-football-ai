@@ -100,23 +100,31 @@ class PublicWebTests(unittest.TestCase):
     def test_health_and_scout_routes(self):
         with urllib.request.urlopen(self.base+'/api/health') as response:self.assertEqual(json.load(response)['status'],'ok')
         with urllib.request.urlopen(self.base+'/api/scout/players') as response:self.assertEqual(json.load(response)['data'][0]['name'],'Ada Striker')
+        with urllib.request.urlopen(self.base+'/api/ai/model-card') as response:self.assertIn('player similarity',json.load(response)['tasks'])
+    def test_ai_similarity_route(self):
+        body=json.dumps({'target_id':'7','role':'Attacking midfielder (10)','min_minutes':0}).encode()
+        request=urllib.request.Request(self.base+'/api/ai/similarity',data=body,headers={'Content-Type':'application/json'})
+        with urllib.request.urlopen(request) as response:
+            result=json.load(response)
+        self.assertEqual(result['target']['name'],'Ada Striker')
+        self.assertNotIn('7',[row['player']['id'] for row in result['results']])
     def test_all_match_routes_are_absent(self):
         for path in ('/api/live/options','/api/live/fixtures','/api/match','/api/overview'):
             with self.assertRaises(urllib.error.HTTPError) as exc:urllib.request.urlopen(self.base+path)
             self.assertEqual(exc.exception.code,404)
-    def test_site_contains_only_scout_and_tactics_navigation(self):
+    def test_site_contains_ai_scout_and_tactics_navigation(self):
         with urllib.request.urlopen(self.base+'/') as response:
-            html=response.read().decode();self.assertIn('Current Scout',html);self.assertIn('Tactics Lab',html)
+            html=response.read().decode();self.assertIn('Recruitment AI',html);self.assertIn('Current Scout',html);self.assertIn('Tactics Optimizer',html)
             self.assertNotIn('Match centre',html);self.assertNotIn('live.js',html)
             self.assertIn("script-src 'self'",response.headers['Content-Security-Policy'])
     def test_pitch_rendering_works_with_strict_content_security_policy(self):
         with urllib.request.urlopen(self.base+'/labs.js') as response:script=response.read().decode()
         self.assertIn('<svg class="mini-pitch"',script);self.assertIn('class="player-dot"',script)
         self.assertNotIn('<span style=',script);self.assertNotIn('<i style=',script)
-    def test_post_is_read_only(self):
-        request=urllib.request.Request(self.base+'/api/scout/players',data=b'{}')
+    def test_unknown_post_route_is_absent(self):
+        request=urllib.request.Request(self.base+'/api/unknown',data=b'{}',headers={'Content-Type':'application/json'})
         with self.assertRaises(urllib.error.HTTPError) as exc:urllib.request.urlopen(request)
-        self.assertEqual(exc.exception.code,405)
+        self.assertEqual(exc.exception.code,404)
 
 
 if __name__=='__main__':unittest.main()

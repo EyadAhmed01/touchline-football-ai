@@ -20,7 +20,7 @@ def write_json(path, value):
 def fetch(path, cache):
     dest = Path(cache) / path
     if not dest.exists():
-        with urllib.request.urlopen(f'{BASE}/{path}', timeout=60) as r:
+        with urllib.request.urlopen(f'{BASE}/{path}', timeout=60) as r:  # nosec B310
             raw = r.read()
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(raw)
@@ -93,7 +93,7 @@ def ingest(competition=43, season=106, limit=8, output=None):
     return dataset
 
 def demo():
-    rng = random.Random(42)
+    rng = random.Random(42)  # nosec B311
     teams = ['Harbour Athletic', 'Northbank FC', 'Atlas United', 'Cedar City']
     matches = []
     roles = ['Goalkeeper', 'Centre Back', 'Centre Back', 'Left Back', 'Right Back', 'Defensive Midfield', 'Centre Midfield', 'Centre Midfield', 'Left Wing', 'Right Wing', 'Centre Forward']
