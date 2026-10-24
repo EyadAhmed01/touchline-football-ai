@@ -3,15 +3,13 @@ import hashlib
 import hmac
 import os
 import secrets
-import threading
-import time
 from datetime import timedelta
 from functools import wraps
 from pathlib import Path
 
 from authlib.integrations.flask_client import OAuth
 from flask import Flask, abort, jsonify, make_response, redirect, request, send_from_directory, session
-from sqlalchemy import and_, delete, insert, select, update
+from sqlalchemy import and_, delete, func, insert, select, update
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from . import ai
@@ -28,10 +26,13 @@ LOGIN_WINDOW_LIMIT=12
 
 
 def create_app(test_config=None):
-    production=os.getenv("APP_ENV")=="production"
-    if production and not os.getenv("DATABASE_URL"):raise RuntimeError("DATABASE_URL is required in production")
+    production=os.getenv("APP_ENV")=="production" or bool(os.getenv("VERCEL"))
+    configured_database=os.getenv("DATABASE_URL") or os.getenv("POSTGRES_URL") or os.getenv("NEON_DATABASE_URL")
+    inferred_url=os.getenv("VERCEL_PROJECT_PRODUCTION_URL")
+    configured_public_base=(os.getenv("PUBLIC_BASE_URL") or (f"https://{inferred_url}" if inferred_url else "")).rstrip("/")
+    if production and not configured_database:raise RuntimeError("A PostgreSQL DATABASE_URL is required in production")
     if production and (not os.getenv("GOOGLE_CLIENT_ID") or not os.getenv("GOOGLE_CLIENT_SECRET")):raise RuntimeError("Google OAuth credentials are required in production")
-    if production and not os.getenv("PUBLIC_BASE_URL"):raise RuntimeError("PUBLIC_BASE_URL is required in production")
+    if production and not configured_public_base:raise RuntimeError("PUBLIC_BASE_URL is required in production")
     app=Flask(__name__,static_folder=None)
     app.config.update(
         SECRET_KEY=os.getenv("SECRET_KEY") or (secrets.token_hex(32) if not production else None),
@@ -41,7 +42,10 @@ def create_app(test_config=None):
     )
     if test_config:app.config.update(test_config)
     trusted=os.getenv("TRUSTED_HOSTS","").strip()
-    if trusted:app.config["TRUSTED_HOSTS"]=[x.strip() for x in trusted.split(",") if x.strip()]
+    trusted_values=[x.strip() for x in trusted.split(",") if x.strip()]
+    for host in (inferred_url,os.getenv("VERCEL_URL")):
+        if host and host not in trusted_values:trusted_values.append(host)
+    if trusted_values:app.config["TRUSTED_HOSTS"]=trusted_values
     if production and not app.config.get("SECRET_KEY"):
         raise RuntimeError("SECRET_KEY is required in production")
     if production:
@@ -51,7 +55,7 @@ def create_app(test_config=None):
     app.extensions["touchline_engine"]=engine
     scout=app.config.get("SCOUT_SERVICE") or ScoutService()
     auth_required=bool(app.config.get("AUTH_REQUIRED",production or os.getenv("AUTH_REQUIRED")=="1"))
-    public_base=(os.getenv("PUBLIC_BASE_URL") or "").rstrip("/")
+    public_base=configured_public_base
     google_id=os.getenv("GOOGLE_CLIENT_ID")
     google_secret=os.getenv("GOOGLE_CLIENT_SECRET")
     oauth=OAuth(app)
@@ -59,8 +63,6 @@ def create_app(test_config=None):
         oauth.register("google",client_id=google_id,client_secret=google_secret,
             server_metadata_url="https://accounts.google.com/.well-known/openid-configuration",
             client_kwargs={"scope":"openid email profile"})
-    rate_buckets={}
-    rate_lock=threading.Lock()
 
     def digest(value):
         return hashlib.sha256(value.encode("utf-8")).hexdigest()
@@ -100,11 +102,11 @@ def create_app(test_config=None):
         with engine.begin() as conn:conn.execute(insert(audit_events).values(id=new_id(),user_id=user_id,action=action,metadata_json=extra or {},ip_hash=ip_hash,created_at=utcnow()))
 
     def throttle():
-        key=request.remote_addr or "unknown";now=time.time()
-        with rate_lock:
-            bucket=[t for t in rate_buckets.get(key,[]) if now-t<LOGIN_WINDOW_SECONDS]
-            if len(bucket)>=LOGIN_WINDOW_LIMIT:abort(429)
-            bucket.append(now);rate_buckets[key]=bucket
+        now=utcnow();ip_hash,_=client_fingerprint();window=now-timedelta(seconds=LOGIN_WINDOW_SECONDS)
+        with engine.begin() as conn:
+            attempts=conn.scalar(select(func.count()).select_from(audit_events).where(and_(audit_events.c.action=="login_attempt",audit_events.c.ip_hash==ip_hash,audit_events.c.created_at>window))) or 0
+            if attempts>=LOGIN_WINDOW_LIMIT:abort(429)
+            conn.execute(insert(audit_events).values(id=new_id(),user_id=None,action="login_attempt",metadata_json={},ip_hash=ip_hash,created_at=now))
 
     @app.after_request
     def security_headers(response):
@@ -234,12 +236,12 @@ def create_app(test_config=None):
     def value_error(exc):return jsonify(error=str(exc)),400
 
     @app.get("/")
-    def index():return send_from_directory(ROOT/"web","index.html")
+    def index():return send_from_directory(ROOT/"public","index.html")
     @app.get("/<path:path>")
     def static_file(path):
-        candidate=(ROOT/"web"/path).resolve()
-        if not candidate.is_relative_to((ROOT/"web").resolve()) or not candidate.is_file():abort(404)
-        return send_from_directory(ROOT/"web",path)
+        candidate=(ROOT/"public"/path).resolve()
+        if not candidate.is_relative_to((ROOT/"public").resolve()) or not candidate.is_file():abort(404)
+        return send_from_directory(ROOT/"public",path)
     return app
 
 

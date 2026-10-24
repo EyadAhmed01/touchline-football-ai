@@ -1,0 +1,8 @@
+.git
+.venv
+tests
+docs
+data/raw
+data/*.sqlite3*
+outputs
+*.zip

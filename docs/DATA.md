@@ -22,7 +22,7 @@ Normalization rejects duplicate event UUIDs within a match and invalid start coo
 
 ## Licensing / attribution
 
-The repository's original code and synthetic generator are MIT licensed. StatsBomb source data, its derived real-data artifacts and the official logo remain subject to the provider agreement. A copy of the pinned provider LICENSE.pdf is included for inspection; it controls over summaries here. The README asks for source attribution and the StatsBomb logo when sharing analyses. `web/statsbomb-logo.png` comes from the pinned repository's `img/SB - Icon Lockup - Colour positive.png`; it is used for attribution, not as project branding. Keep these notices when sharing real-data outputs. This project does not assert that public data is CC0 or give legal advice on downstream use.
+The repository's original code and synthetic generator are MIT licensed. StatsBomb source data, its derived real-data artifacts and the official logo remain subject to the provider agreement. A copy of the pinned provider LICENSE.pdf is included for inspection; it controls over summaries here. The README asks for source attribution and the StatsBomb logo when sharing analyses. `public/statsbomb-logo.png` comes from the pinned repository's `img/SB - Icon Lockup - Colour positive.png`; it is used for attribution, not as project branding. Keep these notices when sharing real-data outputs. This project does not assert that public data is CC0 or give legal advice on downstream use.
 
 ## Coverage limits
 

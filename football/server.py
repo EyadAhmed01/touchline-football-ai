@@ -60,8 +60,8 @@ class Handler(BaseHTTPRequestHandler):
                 if path.path=='/api/ai/model-card':return self.send(200,ai.model_card())
                 raise KeyError('Endpoint not found')
             relative=path.path.lstrip('/') or 'index.html'
-            f=(ROOT/'web'/relative).resolve()
-            if not f.is_relative_to((ROOT/'web').resolve()) or not f.is_file(): return self.send(404,{'error':'Not found'})
+            f=(ROOT/'public'/relative).resolve()
+            if not f.is_relative_to((ROOT/'public').resolve()) or not f.is_file(): return self.send(404,{'error':'Not found'})
             return self.send(200,f.read_bytes(),mimetypes.guess_type(f.name)[0] or 'application/octet-stream')
         except ProviderError as exc:self.send(exc.status,{"error":str(exc),"code":exc.code})
         except (ValueError,TypeError) as exc: self.send(400,{'error':str(exc)})

@@ -4,7 +4,7 @@ WORKDIR /app
 RUN addgroup --system touchline && adduser --system --ingroup touchline touchline
 COPY pyproject.toml README.md ./
 COPY football ./football
-COPY web ./web
+COPY public ./public
 COPY data/model-demo.json ./data/model-demo.json
 RUN pip install --upgrade pip && pip install .
 USER touchline

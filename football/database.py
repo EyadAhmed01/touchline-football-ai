@@ -4,6 +4,7 @@ import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, JSON, MetaData, String, Table, Text, UniqueConstraint, create_engine, event
+from sqlalchemy.pool import NullPool
 
 
 metadata = MetaData()
@@ -80,6 +81,7 @@ audit_events = Table("audit_events", metadata,
 )
 Index("ix_audit_events_created", audit_events.c.created_at)
 Index("ix_audit_events_user", audit_events.c.user_id)
+Index("ix_audit_events_rate_limit", audit_events.c.action, audit_events.c.ip_hash, audit_events.c.created_at)
 
 
 def utcnow():
@@ -91,7 +93,7 @@ def new_id():
 
 
 def database_url():
-    url=os.getenv("DATABASE_URL")
+    url=os.getenv("DATABASE_URL") or os.getenv("POSTGRES_URL") or os.getenv("NEON_DATABASE_URL")
     if url and url.startswith("postgres://"):
         url="postgresql+psycopg://"+url[len("postgres://"):]
     if url and url.startswith("postgresql://"):
@@ -102,6 +104,7 @@ def database_url():
 def make_engine(url=None):
     url=url or database_url()
     options={"pool_pre_ping":True}
+    if os.getenv("VERCEL"):options["poolclass"]=NullPool
     if url.startswith("sqlite"):
         options["connect_args"]={"check_same_thread":False}
     engine=create_engine(url, **options)
