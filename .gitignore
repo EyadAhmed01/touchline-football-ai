@@ -12,3 +12,6 @@ data/demo.json
 data/live-cache.sqlite3*
 data/player-cache.sqlite3*
 data/touchline.sqlite3*
+.vercel
+.env*
+!.env.example

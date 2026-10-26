@@ -4,7 +4,7 @@ Touchline uses Vercel's Python runtime with the Flask entry point in `app.py`. S
 
 ## Database
 
-Install the Neon PostgreSQL integration from the Vercel Marketplace and connect it to this project. The integration injects a pooled connection string. Touchline accepts `DATABASE_URL`, `POSTGRES_URL` or `NEON_DATABASE_URL`; `DATABASE_URL` is preferred. Select a Neon region close to the Vercel function region and use the pooled URL for serverless connection management.
+Create a Supabase project on the free plan, then copy its **transaction pooler** PostgreSQL URI into Vercel as the encrypted `DATABASE_URL`. The pooler is appropriate for short-lived serverless functions; direct database hosts can be IPv6-only. Touchline requires TLS and applies short connection and statement timeouts. Keep the database password only in Supabase and Vercel secret storage.
 
 ## Google login
 
@@ -18,7 +18,7 @@ Add these encrypted Vercel environment variables for Production, Preview and Dev
 
 | Variable | Value |
 |---|---|
-| `DATABASE_URL` | Neon pooled PostgreSQL connection string |
+| `DATABASE_URL` | Supabase transaction-pooler PostgreSQL URI |
 | `GOOGLE_CLIENT_ID` | Google OAuth web client ID |
 | `GOOGLE_CLIENT_SECRET` | Google OAuth client secret |
 | `SECRET_KEY` | At least 32 cryptographically random bytes |
@@ -40,4 +40,4 @@ vercel logs --environment production --level error --since 5m
 
 The health response must report `database: ok` and `auth_configured: true`. Then verify the Google callback, sign out, CSRF rejection, Recruitment AI endpoints, shortlist persistence and tactical scenario persistence.
 
-Official references: [Flask on Vercel](https://vercel.com/docs/frameworks/backend/flask), [Vercel Python runtime](https://vercel.com/docs/functions/runtimes/python), [Vercel Marketplace storage](https://vercel.com/docs/marketplace-storage), [Vercel environment variables](https://vercel.com/docs/environment-variables), and [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect).
+Official references: [Flask on Vercel](https://vercel.com/docs/frameworks/backend/flask), [Vercel Python runtime](https://vercel.com/docs/functions/runtimes/python), [Vercel environment variables](https://vercel.com/docs/environment-variables), [Supabase database connections](https://supabase.com/docs/guides/database/connecting-to-postgres), and [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect).

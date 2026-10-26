@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, JSON, MetaData, String, Table, Text, UniqueConstraint, create_engine, event
-from sqlalchemy.pool import NullPool
+from sqlalchemy.pool import NullPool, StaticPool
 
 
 metadata = MetaData()
@@ -107,6 +107,19 @@ def make_engine(url=None):
     if os.getenv("VERCEL"):options["poolclass"]=NullPool
     if url.startswith("sqlite"):
         options["connect_args"]={"check_same_thread":False}
+        if url in ("sqlite:///:memory:","sqlite://"):
+            options["poolclass"]=StaticPool
+    else:
+        # Supabase and other hosted PostgreSQL providers require TLS. Short
+        # connection and statement timeouts keep serverless workers from
+        # hanging when the database or network is unhealthy.
+        options["connect_args"]={
+            "connect_timeout":10,
+            "sslmode":"require",
+            "options":"-c statement_timeout=15000 -c idle_in_transaction_session_timeout=15000",
+        }
+        if "poolclass" not in options:
+            options.update(pool_size=5,max_overflow=5,pool_timeout=10,pool_recycle=300)
     engine=create_engine(url, **options)
     if url.startswith("sqlite"):
         @event.listens_for(engine,"connect")

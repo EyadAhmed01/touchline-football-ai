@@ -6,12 +6,12 @@ import unittest
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from http.server import ThreadingHTTPServer
+from werkzeug.serving import make_server
 from pathlib import Path
 
 from football.providers import Client, ProviderError
 from football.scouting import ScoutService
-from football.server import Handler
+from football.webapp import create_app
 
 
 def fpl_payload():
@@ -92,11 +92,11 @@ class PublicWebTests(unittest.TestCase):
                 class FakeClient:
                     def fetch(_self,*args,**kwargs):return fpl_payload(),{'fetched_at':'2026-10-23T10:00:00+00:00','stale':False,'source_url':'https://fantasy.premierleague.com/api/bootstrap-static/'}
                 return ScoutService(FakeClient()).players()
-        Handler.scout_service=FakeScout()
-        cls.server=ThreadingHTTPServer(('127.0.0.1',0),Handler);cls.thread=threading.Thread(target=cls.server.serve_forever,daemon=True);cls.thread.start();cls.base=f'http://127.0.0.1:{cls.server.server_port}'
+        cls.app=create_app({'TESTING':True,'DATABASE_URL':'sqlite:///:memory:','AUTH_REQUIRED':False,'SCOUT_SERVICE':FakeScout(),'SECRET_KEY':'test-secret-not-for-production'})
+        cls.server=make_server('127.0.0.1',0,cls.app,threaded=True);cls.thread=threading.Thread(target=cls.server.serve_forever,daemon=True);cls.thread.start();cls.base=f'http://127.0.0.1:{cls.server.server_port}'
     @classmethod
     def tearDownClass(cls):
-        cls.server.shutdown();cls.server.server_close();cls.thread.join();Handler.scout_service=None
+        cls.server.shutdown();cls.server.server_close();cls.thread.join();cls.app.extensions['touchline_engine'].dispose()
     def test_health_and_scout_routes(self):
         with urllib.request.urlopen(self.base+'/api/health') as response:self.assertEqual(json.load(response)['status'],'ok')
         with urllib.request.urlopen(self.base+'/api/scout/players') as response:self.assertEqual(json.load(response)['data'][0]['name'],'Ada Striker')
