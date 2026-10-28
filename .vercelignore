@@ -1,8 +1,10 @@
-.git
-.venv
-tests
-docs
-data/raw
+.git/**
+.venv/**
+.env*
+!.env.example
+tests/**
+docs/**
+data/raw/**
 data/*.sqlite3*
-outputs
+outputs/**
 *.zip
