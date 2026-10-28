@@ -60,7 +60,11 @@ def create_app(test_config=None):
     if production:
         app.wsgi_app=ProxyFix(app.wsgi_app,x_for=1,x_proto=1,x_host=1)
     engine=make_engine(app.config.get("DATABASE_URL"))
-    initialize(engine)
+    # Schema creation is a deployment/migration step in production. Running
+    # DDL during every serverless cold start adds latency and can race across
+    # concurrent workers. Local and test instances remain self-initializing.
+    if not production or os.getenv("AUTO_INITIALIZE_DATABASE")=="1":
+        initialize(engine)
     app.extensions["touchline_engine"]=engine
     scout=app.config.get("SCOUT_SERVICE") or ScoutService()
     auth_required=bool(app.config.get("AUTH_REQUIRED",production or os.getenv("AUTH_REQUIRED")=="1"))
