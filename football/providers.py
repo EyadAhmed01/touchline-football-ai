@@ -2,7 +2,9 @@
 import gzip
 import hashlib
 import json
+import os
 import sqlite3
+import tempfile
 import threading
 import time
 import urllib.error
@@ -39,7 +41,12 @@ def utc(timestamp):
 
 class Client:
     def __init__(self,path=None,transport=None,clock=time.time):
-        self.path=Path(path or ROOT/'data/player-cache.sqlite3');self.path.parent.mkdir(parents=True,exist_ok=True)
+        configured_path=os.getenv("PLAYER_CACHE_PATH")
+        if path:self.path=Path(path)
+        elif configured_path:self.path=Path(configured_path)
+        elif os.getenv("VERCEL"):self.path=Path(tempfile.mkdtemp(prefix="touchline-cache-"))/"players.sqlite3"
+        else:self.path=ROOT/'data/player-cache.sqlite3'
+        self.path.parent.mkdir(parents=True,exist_ok=True)
         self.lock=threading.RLock();self.clock=clock;self.transport=transport or self._transport
         self._db=sqlite3.connect(self.path,check_same_thread=False)
         self._db.execute('CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, payload TEXT, fetched REAL, expires REAL, url TEXT)')
