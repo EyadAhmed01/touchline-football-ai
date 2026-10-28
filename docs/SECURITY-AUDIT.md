@@ -1,4 +1,4 @@
-# Security audit — 2026-10-26
+# Security audit — 2026-10-28
 
 ## Result
 
@@ -6,7 +6,7 @@ The application passed its automated regression, dependency and static-security 
 
 ## Controls verified
 
-- Google OpenID Connect with verified email identity; no local passwords are collected or stored.
+- Google OpenID Connect with state, nonce, PKCE, audience/issuer/expiry checks and verified email identity; no local passwords are collected or stored.
 - HMAC-SHA-256 server-session digests, CSRF protection, revocation, session rotation and active-session limits.
 - Per-user ownership filters on shortlists and tactical scenarios.
 - Shared database-backed limits for login, callback, scouting, AI, shortlist and tactics routes.
@@ -20,10 +20,11 @@ The application passed its automated regression, dependency and static-security 
 
 ## Verification
 
-- 40 unit/integration tests: passed.
+- 43 unit/integration tests: passed.
 - Bandit 1.8.6: no findings.
 - pip-audit 2.9.0: no known vulnerabilities in `requirements.txt`.
 - Python bytecode compilation: passed.
 - JavaScript syntax checks for `public/app.js` and `public/labs.js`: passed.
 - Secret patterns checked in the working tree and Git history: no credential matches.
 - Sensitive tracked-file check: only the placeholder `.env.example` is tracked.
+- Live production checks: health/database 200, unauthenticated private APIs 401, closed sensitive/admin paths 404, security headers present and no CORS allow-origin header.
