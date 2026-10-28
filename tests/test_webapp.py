@@ -2,8 +2,11 @@ import tempfile
 import unittest
 import hashlib
 import hmac
+import os
 from datetime import timedelta
 from pathlib import Path
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
 from sqlalchemy import insert, inspect
 
@@ -53,6 +56,41 @@ class ProductionWebAppTests(unittest.TestCase):
         self.assertEqual(client.post("/api/ai/transfers",json={}).status_code,401)
         self.assertTrue(client.get("/api/auth/me").json["required"])
         locked.extensions["touchline_engine"].dispose()
+    def test_google_oidc_uses_state_nonce_pkce_and_verified_claims(self):
+        env={"GOOGLE_CLIENT_ID":"client-id","GOOGLE_CLIENT_SECRET":"client-secret","PUBLIC_BASE_URL":"https://touchline.example","TRUSTED_HOSTS":"localhost"}
+        with patch.dict(os.environ,env,clear=False):
+            app=create_app({"TESTING":True,"DATABASE_URL":"sqlite:///:memory:","AUTH_REQUIRED":True,"SCOUT_SERVICE":FakeScout(),"SECRET_KEY":"oidc-test-secret"})
+        client=app.test_client()
+        login=client.get("/auth/google")
+        self.assertEqual(login.status_code,302)
+        query=parse_qs(urlsplit(login.location).query)
+        self.assertEqual(query["client_id"],["client-id"])
+        self.assertEqual(query["code_challenge_method"],["S256"])
+        self.assertTrue(query["code_challenge"][0])
+        with client.session_transaction() as oauth_session:
+            self.assertEqual(query["state"][0],oauth_session["oauth_state"])
+            self.assertEqual(query["nonce"][0],oauth_session["oauth_nonce"])
+            nonce=oauth_session["oauth_nonce"]
+        replies=[{"id_token":"signed-id-token"},{"sub":"google-subject","email":"manager@example.com","email_verified":"true",
+            "aud":"client-id","iss":"https://accounts.google.com","exp":str(int(__import__("time").time())+300),"nonce":nonce,"name":"Manager"}]
+        with patch("football.webapp._google_json",side_effect=replies) as google:
+            callback=client.get("/auth/callback",query_string={"state":query["state"][0],"code":"authorization-code"})
+        self.assertEqual(callback.status_code,302)
+        self.assertEqual(callback.location,"/")
+        token_form=google.call_args_list[0].args[2]
+        self.assertEqual(token_form["code_verifier"],token_form["code_verifier"].strip())
+        self.assertEqual(token_form["redirect_uri"],"https://touchline.example/auth/callback")
+        self.assertEqual(client.get("/api/auth/me").json["user"]["email"],"manager@example.com")
+        app.extensions["touchline_engine"].dispose()
+    def test_google_oidc_rejects_state_mismatch_before_network(self):
+        env={"GOOGLE_CLIENT_ID":"client-id","GOOGLE_CLIENT_SECRET":"client-secret","PUBLIC_BASE_URL":"https://touchline.example","TRUSTED_HOSTS":"localhost"}
+        with patch.dict(os.environ,env,clear=False):
+            app=create_app({"TESTING":True,"DATABASE_URL":"sqlite:///:memory:","AUTH_REQUIRED":True,"SCOUT_SERVICE":FakeScout(),"SECRET_KEY":"oidc-test-secret"})
+        client=app.test_client();client.get("/auth/google")
+        with patch("football.webapp._google_json") as google:
+            response=client.get("/auth/callback",query_string={"state":"wrong-state","code":"authorization-code"})
+        self.assertEqual(response.status_code,403);google.assert_not_called()
+        app.extensions["touchline_engine"].dispose()
     def test_oversized_json_is_rejected(self):
         response=self.client.post("/api/ai/transfers",data=b"x"*40000,headers={"Content-Type":"application/json"})
         self.assertEqual(response.status_code,413)

@@ -1,6 +1,6 @@
 # Security design
 
-Touchline uses Google's server-side OpenID Connect authorization-code flow through Authlib and Google's discovery document. The callback accepts only a verified email identity with a stable Google subject identifier. Access and ID tokens are used during the callback and are not stored.
+Touchline uses Google's server-side OpenID Connect authorization-code flow with state, nonce and PKCE protection. The callback validates the token with Google's TLS endpoint and accepts only the configured audience, a Google issuer, a live expiry, the original nonce, a verified email identity and a stable Google subject identifier. Access and ID tokens are used only during the callback and are not stored.
 
 Application sessions are independent 384-bit random tokens. Only secret-keyed HMAC-SHA-256 digests are stored in `auth_sessions`; the production cookie uses the `__Host-` prefix, is HTTP-only, Secure, SameSite Lax and expires after 30 days. Mutations require a separate SameSite Strict CSRF token, compared in constant time. Login rotates the session, limits each account to ten active sessions, and logout revokes the server-side session.
 

@@ -1,15 +1,18 @@
 """Production Flask application with Google OIDC and database sessions."""
+import base64
 import hashlib
 import hmac
+import http.client
+import json
 import math
 import os
 import re
 import secrets
+import time
 from datetime import timedelta
 from functools import wraps
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlencode, urlsplit
 
-from authlib.integrations.flask_client import OAuth
 from flask import Flask, abort, jsonify, make_response, redirect, request, send_from_directory, session
 from sqlalchemy import and_, delete, func, insert, select, update
 from werkzeug.exceptions import HTTPException
@@ -28,6 +31,27 @@ LOGIN_WINDOW_SECONDS=60
 LOGIN_WINDOW_LIMIT=12
 SESSION_LIMIT_PER_USER=10
 PLAYER_ID_RE=re.compile(r"^[0-9]{1,12}$")
+
+
+def _google_json(host,path,form=None):
+    """Call a fixed Google HTTPS endpoint and return a bounded JSON object."""
+    connection=http.client.HTTPSConnection(host,timeout=10)
+    try:
+        headers={"Accept":"application/json"}
+        body=None
+        method="GET"
+        if form is not None:
+            method="POST";body=urlencode(form).encode("utf-8")
+            headers["Content-Type"]="application/x-www-form-urlencoded"
+        connection.request(method,path,body=body,headers=headers)
+        response=connection.getresponse()
+        raw=response.read(65537)
+        if response.status!=200 or len(raw)>65536:raise ValueError("Google identity request failed")
+        result=json.loads(raw.decode("utf-8"))
+        if not isinstance(result,dict):raise ValueError("Invalid Google identity response")
+        return result
+    finally:
+        connection.close()
 
 
 def create_app(test_config=None):
@@ -73,12 +97,6 @@ def create_app(test_config=None):
     google_secret=os.getenv("GOOGLE_CLIENT_SECRET")
     session_cookie="__Host-touchline_session" if production else "touchline_session"
     csrf_cookie="__Host-touchline_csrf" if production else "touchline_csrf"
-    oauth=OAuth(app)
-    if google_id and google_secret:
-        oauth.register("google",client_id=google_id,client_secret=google_secret,
-            server_metadata_url="https://accounts.google.com/.well-known/openid-configuration",
-            client_kwargs={"scope":"openid email profile"})
-
     def digest(value):
         return hmac.new(str(app.config["SECRET_KEY"]).encode("utf-8"),value.encode("utf-8"),hashlib.sha256).hexdigest()
 
@@ -165,16 +183,37 @@ def create_app(test_config=None):
         throttle("login")
         if not google_id or not google_secret:return jsonify(error="Google sign-in is not configured"),503
         callback=f"{public_base}/auth/callback" if public_base else request.url_root.rstrip("/")+"/auth/callback"
-        session.permanent=False
-        return oauth.google.authorize_redirect(callback,prompt="select_account")
+        state=secrets.token_urlsafe(32);nonce=secrets.token_urlsafe(32);verifier=secrets.token_urlsafe(64)
+        challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest()).rstrip(b"=").decode("ascii")
+        session.clear();session.permanent=False
+        session.update(oauth_state=state,oauth_nonce=nonce,oauth_verifier=verifier)
+        params={"client_id":google_id,"redirect_uri":callback,"response_type":"code","scope":"openid email profile",
+            "state":state,"nonce":nonce,"code_challenge":challenge,"code_challenge_method":"S256","prompt":"select_account"}
+        return redirect("https://accounts.google.com/o/oauth2/v2/auth?"+urlencode(params))
 
     @app.get("/auth/callback")
     def google_callback():
         throttle("callback")
         if not google_id or not google_secret:abort(503)
-        token=oauth.google.authorize_access_token()
-        info=token.get("userinfo") or {}
-        if not info.get("sub") or not info.get("email") or info.get("email_verified") is not True:abort(403)
+        expected_state=session.pop("oauth_state","");nonce=session.pop("oauth_nonce","");verifier=session.pop("oauth_verifier","")
+        supplied_state=request.args.get("state","");code=request.args.get("code","")
+        if request.args.get("error") or not expected_state or not supplied_state or not hmac.compare_digest(expected_state,supplied_state):abort(403)
+        if not nonce or not verifier or not code or len(code)>4096:abort(403)
+        callback=f"{public_base}/auth/callback" if public_base else request.url_root.rstrip("/")+"/auth/callback"
+        try:
+            token=_google_json("oauth2.googleapis.com","/token",{"code":code,"client_id":google_id,"client_secret":google_secret,
+                "redirect_uri":callback,"grant_type":"authorization_code","code_verifier":verifier})
+            id_token=token.get("id_token","")
+            if not isinstance(id_token,str) or not id_token or len(id_token)>16384:abort(403)
+            info=_google_json("oauth2.googleapis.com","/tokeninfo?id_token="+quote(id_token,safe=""))
+        except (OSError,ValueError,json.JSONDecodeError):
+            abort(403)
+        verified=info.get("email_verified") in (True,"true")
+        valid_issuer=info.get("iss") in ("accounts.google.com","https://accounts.google.com")
+        try:valid_expiry=int(info.get("exp",0))>int(time.time())
+        except (TypeError,ValueError):valid_expiry=False
+        if (not info.get("sub") or not info.get("email") or not verified or not valid_issuer or
+                info.get("aud")!=google_id or info.get("nonce")!=nonce or not valid_expiry):abort(403)
         now=utcnow();email=info["email"].strip().lower();provider_subject=str(info["sub"])
         with engine.begin() as conn:
             identity=conn.execute(select(oauth_identities).where(and_(oauth_identities.c.provider=="google",oauth_identities.c.provider_subject==provider_subject))).mappings().first()

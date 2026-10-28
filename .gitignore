@@ -6,6 +6,7 @@ data/real.json
 data/model-real.json
 data/demo.json
 *.egg-info/
+build/
 .DS_Store
 
 .env
