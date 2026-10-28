@@ -118,6 +118,12 @@ def make_engine(url=None):
             "sslmode":"require",
             "options":"-c statement_timeout=15000 -c idle_in_transaction_session_timeout=15000",
         }
+        # Supabase's transaction pooler (PgBouncer) can hand consecutive
+        # requests to different backend sessions. Psycopg's automatic named
+        # prepared statements are therefore unsafe in serverless deployments
+        # and can collide with names already present on a pooled connection.
+        if "pooler.supabase.com" in url:
+            options["connect_args"]["prepare_threshold"]=None
         if "poolclass" not in options:
             options.update(pool_size=5,max_overflow=5,pool_timeout=10,pool_recycle=300)
     engine=create_engine(url, **options)
