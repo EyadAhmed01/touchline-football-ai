@@ -117,6 +117,8 @@ class PublicWebTests(unittest.TestCase):
             html=response.read().decode();self.assertIn('Recruitment AI',html);self.assertIn('Current Scout',html);self.assertIn('Tactics Optimizer',html)
             self.assertNotIn('Match centre',html);self.assertNotIn('live.js',html)
             self.assertIn("script-src 'self'",response.headers['Content-Security-Policy'])
+        with urllib.request.urlopen(self.base+'/labs.js') as response:
+            script=response.read().decode();self.assertIn('Vacancy brief',script);self.assertIn('MAXIMUM FPL PRICE PROXY',script)
     def test_pitch_rendering_works_with_strict_content_security_policy(self):
         with urllib.request.urlopen(self.base+'/labs.js') as response:script=response.read().decode()
         self.assertIn('<svg class="mini-pitch"',script);self.assertIn('class="player-dot"',script)

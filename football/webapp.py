@@ -289,7 +289,8 @@ def create_app(test_config=None):
     @app.post("/api/ai/<task>")
     @require_user
     def ai_task(task):
-        payload=body({"role","min_minutes","target_id","player_id","limit","max_price","exclude_team"});players=scout.players()["data"]
+        payload=body({"role","min_minutes","target_id","player_id","limit","max_price","max_fpl_price","exclude_team","formation","style","availability"})
+        provider=scout.players();players=provider["data"]
         role=text(payload.get("role","Central midfielder (8)"),120,True)
         if role not in ai.ROLE_SPECS:raise ValueError("Unknown role lens")
         minutes=integer(payload.get("min_minutes"),270,0,10000)
@@ -303,6 +304,12 @@ def create_app(test_config=None):
             player=text(payload.get("player_id"),12,True)
             if not PLAYER_ID_RE.fullmatch(player):raise ValueError("Invalid player id")
             result=ai.report(players,player,role,minutes)
+        elif task=="brief":
+            result=ai.recruitment_brief(players,role,text(payload.get("formation","4-3-3"),40,True),
+                text(payload.get("style","Balanced"),80,True),minutes,
+                number(payload.get("max_fpl_price"),30,0,100),text(payload.get("exclude_team"),120),
+                text(payload.get("availability","all"),20,True),limit)
+            result["provenance"]={key:provider.get(key) for key in ("provider","provider_name","fetched_at","stale","sources","coverage","limitations")}
         else:abort(404)
         return jsonify(result)
 

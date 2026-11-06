@@ -49,6 +49,18 @@ class ProductionWebAppTests(unittest.TestCase):
         self.assertEqual(response.status_code,200)
         self.assertEqual(response.json["target"]["id"],"1")
         self.assertNotIn("1",[r["player"]["id"] for r in response.json["results"]])
+    def test_recruitment_brief_is_single_request_with_provenance(self):
+        response=self.client.post("/api/ai/brief",json={"formation":"4-3-3","style":"High press","role":"Central midfielder (8)","min_minutes":270,"max_fpl_price":30,"availability":"all","limit":5})
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(response.json["model_version"],"recruitment-brief-v1")
+        self.assertEqual(response.json["provenance"]["provider"],"fpl")
+        self.assertEqual(response.json["provenance"]["fetched_at"],"2026-10-24T00:00:00+00:00")
+        self.assertLessEqual(len(response.json["results"]),5)
+
+    def test_recruitment_brief_rejects_unknown_or_extra_context(self):
+        valid={"formation":"4-3-3","style":"Balanced","role":"Central midfielder (8)"}
+        self.assertEqual(self.client.post("/api/ai/brief",json={**valid,"style":"Invented"}).status_code,400)
+        self.assertEqual(self.client.post("/api/ai/brief",json={**valid,"budget":10}).status_code,400)
     def test_auth_required_blocks_private_data(self):
         locked=create_app({"TESTING":True,"DATABASE_URL":"sqlite:///:memory:","AUTH_REQUIRED":True,"SCOUT_SERVICE":FakeScout(),"SECRET_KEY":"test-secret-not-for-production"})
         client=locked.test_client()

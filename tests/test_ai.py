@@ -1,6 +1,6 @@
 import unittest
 
-from football.ai import model_card, report, similarity, transfers
+from football.ai import model_card, recruitment_brief, report, similarity, transfers
 
 
 def player(pid, name, team, position, minutes, price, status="a", **rates):
@@ -53,6 +53,37 @@ class RecruitmentAITests(unittest.TestCase):
         card=model_card()
         self.assertIn("future performance or transfer-success prediction",card["not_included"])
         self.assertIn("No hidden training corpus",card["training"])
+
+    def test_vacancy_brief_keeps_context_separate_from_ranking(self):
+        result=recruitment_brief(self.players,self.role,"4-2-3-1","High press",270,30,"","all",5)
+        self.assertEqual(result["model_version"],"recruitment-brief-v1")
+        self.assertEqual(result["decision_context"]["formation"],"4-2-3-1")
+        self.assertIn("do not alter",result["context_effect"])
+        self.assertNotIn("availability",result["ranking_method"].lower().split(";",1)[0])
+        self.assertEqual(result["results"][0]["player"]["id"],"1")
+        self.assertTrue(result["results"][0]["supporting_evidence"])
+        self.assertTrue(result["results"][0]["review_questions"])
+        self.assertIn("pressing actions",result["staff_verification_required"])
+
+    def test_vacancy_brief_constraints_and_evidence_are_traceable(self):
+        self.players[1]["status"]="i"
+        result=recruitment_brief(self.players,self.role,"4-3-3","Balanced",270,9,"A","available",8)
+        self.assertEqual([row["player"]["id"] for row in result["results"]],["3"])
+        row=result["results"][0]
+        for item in row["supporting_evidence"]+row["review_questions"]:
+            self.assertEqual(item["per90"],self.players[2]["rates"][item["metric"]])
+        self.assertEqual(len(row["dimensions"]),len(result["role_requirements"]))
+        self.assertTrue(any("not a transfer fee" in line for line in result["limitations"]))
+
+    def test_vacancy_brief_rejects_unknown_context(self):
+        with self.assertRaises(ValueError):recruitment_brief(self.players,self.role,"unknown","Balanced")
+        with self.assertRaises(ValueError):recruitment_brief(self.players,self.role,"4-3-3","unknown")
+
+    def test_lower_is_better_goalkeeper_metric_handles_ties(self):
+        keepers=[player(i,f"Keeper {i}",chr(64+i),"Goalkeeper",900,5,xgc=1.0,saves=3,clean_sheets=.3) for i in range(1,4)]
+        result=recruitment_brief(keepers,"Goalkeeper — shot stopper","4-3-3","Balanced")
+        xgc=next(item for item in result["results"][0]["dimensions"] if item["metric"]=="xgc")
+        self.assertEqual(xgc["favorable_percentile"],50)
 
 
 if __name__ == "__main__":

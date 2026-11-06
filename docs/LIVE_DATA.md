@@ -2,7 +2,7 @@
 
 Verified 23 October 2026.
 
-Touchline uses the official Fantasy Premier League public `bootstrap-static` endpoint. It is keyless and supplies the current Premier League player list, clubs, broad positions, playing time, availability, Fantasy prices and current-season performance fields. The manager workspace uses attack, creativity, influence, defensive contribution, clearances/blocks/interceptions, recoveries, tackles, clean sheets, goals conceded, expected goals conceded, saves, bonus, discipline and set-piece-order fields when present.
+Touchline uses the official Fantasy Premier League public `bootstrap-static` endpoint. It is keyless and supplies the current Premier League player list, clubs, broad positions, playing time, provider availability, Fantasy prices and current-season performance fields. The manager workspace uses attack, creativity, influence, defensive contribution, clearances/blocks/interceptions, recoveries, tackles, clean sheets, goals conceded, expected goals conceded, saves, bonus, discipline and set-piece-order fields when present. Fantasy prices are shown only as an FPL comparison proxy, never as transfer fees, wages, valuations or affordability.
 
 The server normalizes numeric strings, preserves missing values and computes per-90 values as `total × 90 / minutes` only when minutes are greater than zero. It keeps the source URL and retrieval time in every response. Responses are cached for five minutes. When a refresh fails and an older cache exists, the response is marked stale and the website says it is cached; without a cache, the provider error is shown.
 

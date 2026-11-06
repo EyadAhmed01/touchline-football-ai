@@ -2,7 +2,7 @@
 
 Touchline is a manager-focused football intelligence product with three working areas:
 
-- **Recruitment AI** fits live cohort models to current Premier League records. It provides robust-scaled player embeddings, weighted nearest-neighbour player twins, explainable transfer recommendations and source-grounded automated scout reports.
+- **Recruitment AI** fits live cohort models to current Premier League records. Its Vacancy Brief connects a manager-declared formation and style to one explicit role lens, then returns an evidence-grounded shortlist. The advanced Player Explorer provides player twins, an inspectable candidate index and source-grounded scout reports.
 - **Manager Scout** retrieves current English Premier League player records from the official Fantasy Premier League public feed. It builds role-specific rankings, persistent shortlists, two-player comparisons, percentile profiles and source-grounded player dossiers.
 - **Tactics Optimizer** produces an eight-axis diagnosis, phase plan and manager briefing, then searches 10,800 instruction combinations to surface strong, balanced plans and recommendation stability.
 
@@ -36,14 +36,17 @@ The normalized schema stores users, OAuth identities, revocable sessions, saved 
 
 ## Recruitment AI
 
-The live AI service exposes four inspectable workflows:
+The live AI service exposes five inspectable workflows:
 
-1. **Player Twin** creates a role-weighted per-90 feature vector, robustly scales each dimension with the eligible cohort, and ranks neighbours by weighted distance.
-2. **Transfer Ranker** combines role-fit percentile (58%), price-value percentile (14%), provider availability (12%) and evidence strength (16%). Filters are hard constraints.
-3. **Scout Writer** produces only claims supported by an exact provider metric, per-90 value, percentile and cohort size. It does not call an LLM or add external biography, medical or video claims.
-4. **Evidence Strength** combines playing-time sample size and feature completeness. It measures the evidence base, not the probability that a player will succeed.
+1. **Vacancy Brief** ranks one declared role lens from one current provider snapshot. Formation and style are descriptive context; observed role metrics determine the ranking. Availability, evidence strength and FPL price remain separate.
+2. **Player Twin** creates a role-weighted per-90 feature vector, robustly scales each dimension with the eligible cohort, and ranks neighbours by weighted distance.
+3. **Candidate Ranker** combines role-fit percentile (58%), FPL-price-proxy percentile (14%), provider availability (12%) and evidence strength (16%) in the advanced explorer. The formula is visible and is not a transfer-success prediction.
+4. **Scout Writer** produces only claims supported by an exact provider metric, per-90 value, percentile and cohort size. It does not call an LLM or add external biography, medical or video claims.
+5. **Evidence Strength** combines playing-time sample size and feature completeness. It measures the evidence base, not the probability that a player will succeed.
 
 Models fit at request time to the latest cached FPL cohort. Missing vector features are median-imputed and counted in evidence strength. The output supports discovery and review; it is not a future-performance or transfer-success prediction.
+
+FPL price is a fantasy-game comparison proxy. Touchline does not treat it as a transfer fee, wage, valuation, affordability or attainability estimate.
 
 ## Scouting method
 
@@ -86,6 +89,7 @@ See [data notes](docs/LIVE_DATA.md), [methods](docs/METHODS.md) and [validation]
 | `POST /api/ai/similarity` | Role-weighted nearest-neighbour player search |
 | `POST /api/ai/transfers` | Constraint-aware multi-objective transfer ranking |
 | `POST /api/ai/report` | Evidence-grounded automated scouting report |
+| `POST /api/ai/brief` | Formation-aware single-vacancy shortlist with provenance and staff-verification gaps |
 | `GET /api/auth/me` | Authentication status and signed-in manager profile |
 | `POST /auth/logout` | Revoke the current session |
 | `GET/POST/DELETE /api/shortlist` | Persistent user shortlist |

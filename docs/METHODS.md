@@ -1,10 +1,14 @@
 # Scouting and tactics methods
 
-## Recruitment AI v1
+## Recruitment AI v2
 
 Recruitment AI fits its cohort statistics to the current FPL response; it has no hidden pretrained football corpus. Each role lens declares eligible broad provider positions and feature weights. Per-90 features are robustly centered by the cohort median and scaled by the interquartile range, with standard deviation as a zero-IQR fallback. Values are clipped to four scaled units to limit a single outlier's effect.
 
 Player similarity is weighted Euclidean distance over these scaled vectors, displayed as `100 / (1 + distance)`. Missing values are median-imputed for the calculation and reduce the separately displayed evidence-strength score. Transfer recommendations combine role fit, price value, provider availability and evidence strength with weights shown in the interface and API. Automated scout prose is assembled only from calculated percentiles and exact provider values returned in each claim's evidence object.
+
+The Vacancy Brief is the manager-facing default. It accepts formation and style as declared context, but does not use them to change player weights because the provider has no tracking, exact-position, passing, pace or pressing evidence. The manager explicitly selects one role lens. Players are ranked by the favorable percentile of that role index after hard minimum-minutes, provider-status, club and maximum-FPL-price-proxy filters. Evidence strength and availability are displayed separately and do not affect the Vacancy Brief ranking. Each result includes exact per-90 evidence, favorable cohort percentiles, role weights, provider provenance and unmeasured requirements for staff review.
+
+FPL price is not a transfer fee, valuation, wage or affordability estimate. Provider availability is not an independent medical assessment.
 
 The role label is a model lens rather than an asserted real position. FPL identifies only goalkeeper, defender, midfielder and forward. The models do not contain preferred foot, event-level progression, team possession, league adjustment, contracts, wages, fees, medical history, personality, video or tracking data.
 

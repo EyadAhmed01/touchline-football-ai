@@ -20,6 +20,37 @@ ROLE_SPECS = {
     "Striker — creator 9": ({"Forward"}, {"xgi": .22, "xa": .22, "assists": .13, "creativity": .18, "influence": .13, "points": .12}),
 }
 
+FORMATIONS = (
+    "4-3-3", "4-2-3-1", "4-1-4-1", "4-4-2", "4-4-2 diamond", "4-2-2-2",
+    "4-3-2-1", "3-4-3", "3-4-2-1", "3-5-2", "5-3-2", "5-4-1", "4-5-1",
+    "4-2-4", "3-4-1-2", "3-1-4-2",
+)
+
+TACTICAL_STYLES = (
+    "Balanced", "Possession", "Vertical possession", "Wide overloads", "Central overloads",
+    "Direct", "Counter", "High press", "Mid-block trap", "Low block", "Aggressive full-backs",
+    "Rest-defence first", "Gegenpress", "Patient circulation", "Early crossing", "Route one",
+)
+
+STYLE_REVIEW_GAPS = {
+    "Possession": ["passing security under pressure", "receiving orientation", "positional discipline"],
+    "Vertical possession": ["line-breaking passing", "receiving between lines", "decision speed"],
+    "Wide overloads": ["touchline combinations", "crossing location and quality", "weak-side timing"],
+    "Central overloads": ["press resistance", "combination play in traffic", "space recognition"],
+    "Direct": ["aerial duel quality", "first-contact retention", "second-ball reactions"],
+    "Counter": ["sprint speed", "ball carrying into space", "transition decision-making"],
+    "High press": ["pressing actions", "repeat sprint capacity", "trigger recognition"],
+    "Mid-block trap": ["block discipline", "pressing-trigger recognition", "cover-shadow use"],
+    "Low block": ["box defending", "line discipline", "aerial duel quality"],
+    "Aggressive full-backs": ["recovery speed", "overlap timing", "one-versus-one defending"],
+    "Rest-defence first": ["defensive positioning", "counter-control decisions", "cover distances"],
+    "Gegenpress": ["counterpress actions", "repeat sprint capacity", "reaction after turnovers"],
+    "Patient circulation": ["passing security", "tempo control", "off-ball rotations"],
+    "Early crossing": ["crossing quality by zone", "box movement", "aerial duel quality"],
+    "Route one": ["aerial duel quality", "hold-up play", "second-ball reactions"],
+    "Balanced": ["role execution in video", "off-ball positioning", "decision-making under pressure"],
+}
+
 LABELS = {
     "goals":"goals", "assists":"assists", "xg":"expected goals", "xa":"expected assists",
     "xgi":"expected goal involvement", "points":"FPL points", "creativity":"creativity",
@@ -36,8 +67,12 @@ def _finite(value):
 def _percentile(values, value, high=True):
     if not values:
         return 50
-    rank = sum(v <= value for v in values) / len(values)
-    return round(100 * (rank if high else 1 - rank))
+    if len(values)==1:return 50
+    below=sum(v<value for v in values)
+    tied=sum(v==value for v in values)
+    # Midrank maps unique minima/maxima to 0/100 and all-tied cohorts to 50.
+    rank=(below+max(0,tied-1)/2)/(len(values)-1)
+    return round(100*(rank if high else 1-rank))
 
 
 def _ordinal(value):
@@ -155,6 +190,61 @@ def transfers(players, role, min_minutes=270, max_price=30, exclude_team="", lim
     return {"model":"Explainable multi-objective transfer ranker", "role":role, "cohort_size":len(rows), "constraints":{"min_minutes":min_minutes, "max_price":max_price, "excluded_team":exclude_team or None}, "score_formula":{"role_fit":.58,"price_value":.14,"provider_availability":.12,"evidence_strength":.16}, "results":candidates[:max(1, min(int(limit), 50))], "limitations":_limitations(role)}
 
 
+def recruitment_brief(players, role, formation, style, min_minutes=270, max_fpl_price=30,
+                      exclude_team="", availability="all", limit=8):
+    """Rank one declared vacancy without treating tactical context as observed evidence."""
+    if formation not in FORMATIONS:raise ValueError("Unknown formation")
+    if style not in TACTICAL_STYLES:raise ValueError("Unknown tactical style")
+    if availability not in {"all", "available"}:raise ValueError("Unknown provider availability filter")
+    rows, metrics, weights, vectors, missing = _cohort(players, role, min_minutes)
+    fit_raw = {p["id"]:sum(weights[k]*vectors[p["id"]][k] for k in metrics) for p in rows}
+    fit_values = list(fit_raw.values())
+    metric_values = {metric:[p["rates"].get(metric) for p in rows if _finite(p["rates"].get(metric))] for metric in metrics}
+    candidates=[]
+    for player in rows:
+        if exclude_team and player.get("team")==exclude_team:continue
+        if player.get("price",0)>max_fpl_price:continue
+        if availability=="available" and player.get("status")!="a":continue
+        evidence=_evidence_strength(player,missing[player["id"]],len(metrics))
+        dimensions=[]
+        for metric in metrics:
+            value=player.get("rates",{}).get(metric)
+            percentile=_percentile(metric_values[metric],value,high=weights[metric]>=0) if _finite(value) else None
+            dimensions.append({
+                "metric":metric,"label":LABELS[metric],"per90":value,"favorable_percentile":percentile,
+                "weight":weights[metric],"cohort_index":round(vectors[player["id"]][metric],2),
+            })
+        measured=[d for d in dimensions if d["favorable_percentile"] is not None]
+        supporting=sorted(measured,key=lambda d:(-d["favorable_percentile"],-abs(d["weight"]),d["metric"]))[:3]
+        questions=sorted(measured,key=lambda d:(d["favorable_percentile"],-abs(d["weight"]),d["metric"]))[:2]
+        candidates.append({
+            "player":_summary(player),
+            "ranking_index":_percentile(fit_values,fit_raw[player["id"]]),
+            "evidence_strength":evidence,
+            "dimensions":dimensions,
+            "supporting_evidence":supporting,
+            "review_questions":questions,
+        })
+    candidates.sort(key=lambda x:(-x["ranking_index"],-x["evidence_strength"]["score"],-x["player"]["minutes"],x["player"]["name"]))
+    normalized=sum(abs(value) for value in weights.values()) or 1
+    requirements=[{"metric":metric,"label":LABELS[metric],"direction":"lower is favorable" if weights[metric]<0 else "higher is favorable","weight_percent":round(abs(weights[metric])*100/normalized)} for metric in sorted(metrics,key=lambda k:-abs(weights[k]))]
+    return {
+        "model":"Formation-aware vacancy brief","model_version":"recruitment-brief-v1",
+        "decision_context":{"formation":formation,"style":style,"role_lens":role},
+        "context_effect":"Formation and style are manager-declared context. They do not alter the statistical ranking.",
+        "constraints":{"min_minutes":min_minutes,"max_fpl_price_proxy":max_fpl_price,"excluded_team":exclude_team or None,"provider_availability":availability},
+        "ranking_method":"Favorable percentile of the existing role-lens index; evidence, provider availability and FPL price are not blended into football fit.",
+        "role_requirements":requirements,"cohort_size":len(rows),"returned_count":min(len(candidates),max(1,min(int(limit),20))),
+        "results":candidates[:max(1,min(int(limit),20))],
+        "staff_verification_required":STYLE_REVIEW_GAPS[style]+["exact position and preferred side", "medical and contract information"],
+        "limitations":_limitations(role)+[
+            "Formation and style are descriptive manager context, not measured evidence about a player.",
+            "FPL price is a fantasy-game comparison proxy, not a transfer fee, wage, valuation or affordability estimate.",
+            "Provider availability is not an independent medical assessment.",
+        ],
+    }
+
+
 def report(players, player_id, role, min_minutes=270):
     rows, metrics, weights, vectors, missing = _cohort(players, role, min_minutes)
     player = next((p for p in rows if p["id"] == str(player_id)), None)
@@ -177,7 +267,7 @@ def report(players, player_id, role, min_minutes=270):
 
 
 def model_card():
-    return {"name":"Touchline Recruitment AI v1", "tasks":["role-fit ranking","player similarity","transfer recommendation","grounded scouting narrative"], "training":"No hidden training corpus. Models fit robust cohort statistics to the current FPL response at request time.", "features":"Provider totals converted to per-90 rates when minutes are positive; missing values are median-imputed for vector distance and disclosed in evidence strength.", "validation":"Deterministic unit tests cover target exclusion, constraints, evidence traceability and missing values. Football validity still requires multi-season back-testing and expert review.", "not_included":["match video or tracking data","exact CB/LB/RB role labels","age when absent","preferred foot","contract, wages or fee","medical diagnosis","future performance or transfer-success prediction"]}
+    return {"name":"Touchline Recruitment AI v2", "tasks":["formation-aware vacancy brief","role-fit ranking","player similarity","transfer recommendation","grounded scouting narrative"], "training":"No hidden training corpus. Models fit robust cohort statistics to the current FPL response at request time.", "features":"Provider totals converted to per-90 rates when minutes are positive; missing values are median-imputed for vector distance and disclosed in evidence strength.", "validation":"Deterministic unit tests cover target exclusion, constraints, evidence traceability and missing values. Football validity still requires multi-season back-testing and expert review.", "not_included":["match video or tracking data","exact CB/LB/RB role labels","age when absent","preferred foot","contract, wages or fee","medical diagnosis","future performance or transfer-success prediction"]}
 
 
 def _summary(player):
