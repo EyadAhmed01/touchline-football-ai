@@ -174,7 +174,16 @@ def create_app(test_config=None):
             return jsonify(error=messages.get(exc.code,"Request failed")),exc.code
         return exc
     @app.errorhandler(Exception)
-    def unexpected_error(_):
+    def unexpected_error(exc):
+        # Record a useful category without logging SQL, credentials or user data.
+        original=getattr(exc,"orig",exc)
+        detail=str(original).lower()
+        category="application"
+        for marker,label in (("tenant or user not found","database_tenant"),("password authentication failed","database_credentials"),("could not translate host","database_dns"),("connection refused","database_unavailable"),("timeout","database_timeout"),("does not exist","database_schema")):
+            if marker in detail:
+                category=label
+                break
+        app.logger.error("Request failed: type=%s category=%s",type(exc).__name__,category)
         if request.path.startswith(("/api/","/auth/")):return jsonify(error="Internal server error"),500
         return "Internal server error",500
 
